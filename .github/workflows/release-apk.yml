@@ -2,6 +2,9 @@ name: Publicar APK Actualizable (Chulla Vida)
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
@@ -39,13 +42,21 @@ jobs:
         id: meta
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version_tag }}"
+            NOTES="${{ inputs.release_notes }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
             NOTES="Actualización automática publicada para ${TAG}."
           else
-            TAG="${{ inputs.version_tag }}"
-            NOTES="${{ inputs.release_notes }}"
+            DEFAULT_VER=$(grep 'versionName =' app/build.gradle.kts | sed -E 's/.*\?: *"([^"]+)".*/\1/' | head -n1)
+            if [ -z "$DEFAULT_VER" ] || [ "$DEFAULT_VER" = "APP_VERSION_NAME" ]; then
+              DEFAULT_VER="1.0"
+            fi
+            TAG="v${DEFAULT_VER}"
+            NOTES="APK instalable de Chulla Vida (${TAG}) generado automáticamente."
           fi
+
           VERSION_NAME="${TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           if [ -z "$VERSION_NAME" ]; then

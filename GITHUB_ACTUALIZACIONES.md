@@ -1,16 +1,15 @@
-# Cómo publicar el APK actualizable en GitHub (`Chulla-vida`)
+# APK Instalable y Actualizaciones en GitHub (`Chulla-vida`)
 
-Este proyecto ya incluye el flujo automático de GitHub Actions en `.github/workflows/release-apk.yml` y el verificador de actualizaciones dentro de la app (`GitHubUpdateChecker`), usando la misma firma (`debug.keystore.base64`) para que las actualizaciones se instalen sobre la app existente sin perder datos.
+## 1. Descargar e instalar el APK en Android
+Ya incluimos el archivo **`Chulla-Vida.apk`** directamente en la raíz del proyecto para que quede disponible apenas subas el repositorio a GitHub:
+1. Abre **`Chulla-Vida.apk`** en tu repositorio de GitHub y toca **Download raw** (o descárgalo desde **Releases**).
+2. En tu teléfono Android, abre el archivo `.apk` descargado y acepta **"Instalar aplicaciones de fuentes desconocidas"** si Android te lo pide.
 
-## Pasos para activar tus actualizaciones en GitHub
+## 2. Cómo lanzar nuevas actualizaciones automáticas (`v1.1`, `v1.2`...)
+1. En `app/build.gradle.kts`, sube el valor por defecto de `versionName` (por ejemplo de `"1.0"` a `"1.1"`) o crea un tag `v1.1` al subir tus cambios a `Chulla-vida`.
+2. GitHub Actions (`.github/workflows/release-apk.yml`) compilará automáticamente el nuevo **`Chulla-Vida-v1.1.apk`** con la misma firma (`debug.keystore.base64`) y lo publicará en **Releases**.
+3. En la app **Chulla Vida** → **Marcador / Ajustes** → vincula `tu-usuario/Chulla-vida` una sola vez para que los jugadores reciban el aviso de actualización al abrir el juego.
 
-1. **Sube este proyecto a GitHub:**
-   - Desde el menú de configuración de AI Studio (**Push to GitHub**), crea o vincula tu repositorio con el nombre **`Chulla-vida`**.
-2. **Genera el APK actualizable en GitHub Releases:**
-   - Entra a tu repositorio en GitHub → pestaña **Actions** → selecciona **"Publicar APK Actualizable (Chulla Vida)"** → **Run workflow**.
-   - Escribe la versión (por ejemplo `v1.0` para la primera entrega, o `v1.1` cuando lances una actualización) y ejecuta el flujo.
-   - También se ejecuta automáticamente cada vez que hagas push de un tag como `git tag v1.1 && git push origin v1.1`.
-   - Al terminar, GitHub publicará un **Release** con el archivo **`Chulla-Vida-vX.Y.apk`** listo para descargar.
-3. **Vincula el repositorio en la app:**
-   - Abre **Chulla Vida** → toca el ícono de **Marcador / Ajustes** → en **"Actualizaciones desde GitHub"** escribe `tu-usuario/Chulla-vida` y presiona **Vincular y buscar**.
-   - Cada vez que exista un Release con una versión mayor a la instalada, los usuarios recibirán el aviso automático para descargar e instalar el nuevo APK.
+## 3. ¿Funciona en iPhone / iOS?
+- **No directamente.** Este proyecto es una app nativa de Android (Kotlin + Jetpack Compose), y los archivos `.apk` **no son compatibles con iOS/iPhone** (Apple solo permite instalar paquetes `.ipa` compilados con Xcode para iOS, o apps aprobadas en App Store / TestFlight).
+- Si quieres jugar con amigos que tengan iPhone en la misma mesa, todos pueden usar el **teléfono Android de un jugador como tablero central** (los nombres y turnos se llevan en una sola pantalla compartida).
