@@ -146,3 +146,32 @@ dependencies {
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+abstract class SyncRootApkTask : org.gradle.api.DefaultTask() {
+  @get:org.gradle.api.tasks.InputFile
+  @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.NONE)
+  abstract val sourceApk: org.gradle.api.file.RegularFileProperty
+
+  @get:org.gradle.api.tasks.OutputFile
+  abstract val targetApk: org.gradle.api.file.RegularFileProperty
+
+  @org.gradle.api.tasks.TaskAction
+  fun syncApk() {
+    val src = sourceApk.get().asFile
+    val dst = targetApk.get().asFile
+    if (src.exists()) {
+      src.copyTo(dst, overwrite = true)
+    }
+  }
+}
+
+val syncRootDebugApk = tasks.register<SyncRootApkTask>("syncRootDebugApk") {
+  dependsOn("packageDebug")
+  sourceApk.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+  targetApk.set(rootProject.layout.projectDirectory.file("Chulla-Vida.apk"))
+}
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+  finalizedBy(syncRootDebugApk)
+}
+
