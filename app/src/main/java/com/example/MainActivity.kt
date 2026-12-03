@@ -69,6 +69,7 @@ fun ChullaVidaApp(
             onDeclineAndDrinkShots = viewModel::declineAndDrinkShots,
             onNextPlayer = viewModel::advanceTurn,
             onAddPlayer = viewModel::addPlayer,
+            onEditPlayer = viewModel::editPlayer,
             onUpdatePlayerGender = viewModel::updatePlayerGender,
             onRemovePlayer = viewModel::removePlayer,
             onResetScores = viewModel::resetScoresAndShots,
@@ -80,6 +81,9 @@ fun ChullaVidaApp(
             onFinishGameNow = viewModel::finishGameNow,
             onDismissFinishDisclaimer = viewModel::dismissFinishDisclaimerDialog,
             onPlayAgain = viewModel::playAgainSamePlayers,
+            onDetectLocationByGps = viewModel::detectLocationByGps,
+            onLocationPermissionResult = viewModel::onLocationPermissionResult,
+            onSelectRegionStyle = viewModel::selectRegionStyle,
             modifier = Modifier.padding(innerPadding)
         )
     }

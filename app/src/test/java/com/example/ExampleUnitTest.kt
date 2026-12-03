@@ -2,12 +2,16 @@ package com.example
 
 import com.example.data.GitHubRepoSlugParser
 import com.example.data.QuitoContentCatalog
+import com.example.data.RegionalCatalog
+import com.example.data.RegionalStyleId
 import com.example.data.model.ChallengeIntensity
+import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ChallengeType
 import com.example.data.model.ConsentAgreement
 import com.example.data.model.NameGenderDetector
+import com.example.data.model.Player
 import com.example.data.model.PlayerGender
 import com.example.data.model.QuitoRanks
 import org.junit.Assert.assertEquals
@@ -19,10 +23,15 @@ class ExampleUnitTest {
 
     @Test
     fun catalogHasAllThreeDecksGenderTargetsAndDicePartnerChallenges() {
+        assertEquals(80, QuitoContentCatalog.challenges.size)
         ChallengeIntensity.entries.forEach { intensity ->
             val list = QuitoContentCatalog.challenges.filter { it.intensity == intensity }
-            val minCount = if (intensity == ChallengeIntensity.PICANTE_18) 18 else 14
-            assertTrue("Expected at least $minCount cards for $intensity", list.size >= minCount)
+            val expectedCount = when (intensity) {
+                ChallengeIntensity.SUAVE -> 25
+                ChallengeIntensity.INTERMEDIO -> 25
+                ChallengeIntensity.PICANTE_18 -> 30
+            }
+            assertEquals("Expected exact count for $intensity", expectedCount, list.size)
             assertTrue(
                 "Expected both PREGUNTA and RETO in $intensity",
                 list.any { it.type == ChallengeType.PREGUNTA } && list.any { it.type == ChallengeType.RETO }
@@ -36,6 +45,10 @@ class ExampleUnitTest {
                 list.any { it.targetGender == ChallengeTargetGender.MASCULINO }
             )
             list.forEach { card ->
+                val lowerPrompt = card.prompt.lowercase()
+                assertFalse("Unexpected permiso wording in ${card.id}", "permiso previo" in lowerPrompt)
+                assertFalse("Unexpected mutuo acuerdo wording in ${card.id}", "mutuo acuerdo" in lowerPrompt)
+                assertFalse("Unexpected consentido wording in ${card.id}", "consentido" in lowerPrompt)
                 when (intensity) {
                     ChallengeIntensity.SUAVE -> assertEquals(1, card.shotsPenalty)
                     ChallengeIntensity.INTERMEDIO -> assertEquals(2, card.shotsPenalty)
@@ -48,7 +61,7 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun nameGenderDetectorRecognizesSpanishNamesAccurately() {
+    fun nameGenderDetectorRecognizesAndFormatsSpanishNamesAccurately() {
         assertEquals(PlayerGender.FEMENINO, NameGenderDetector.detect("Camila"))
         assertEquals(PlayerGender.FEMENINO, NameGenderDetector.detect("Sofía"))
         assertEquals(PlayerGender.FEMENINO, NameGenderDetector.detect("Belén"))
@@ -58,6 +71,38 @@ class ExampleUnitTest {
         assertEquals(PlayerGender.MASCULINO, NameGenderDetector.detect("Luca"))
         assertEquals(PlayerGender.MASCULINO, NameGenderDetector.detect("Franklin"))
         assertEquals(PlayerGender.NEUTRO, NameGenderDetector.detect("Alex"))
+
+        assertEquals("Juan Carlos", NameGenderDetector.formatDisplayName("  juan   carlos  "))
+        assertEquals("Camila", NameGenderDetector.formatDisplayName("camila"))
+    }
+
+    @Test
+    fun weightedPartnerSelectorStronglyPrefersOppositeGender() {
+        val camila = Player(id = "1", name = "Camila", avatarEmoji = "🔥", gender = PlayerGender.FEMENINO)
+        val sofia = Player(id = "2", name = "Sofía", avatarEmoji = "💘", gender = PlayerGender.FEMENINO)
+        val diego = Player(id = "3", name = "Diego", avatarEmoji = "🎲", gender = PlayerGender.MASCULINO)
+        val otherPlayers = listOf(diego, camila, sofia)
+
+        var femalePicks = 0
+        for (step in 0 until 100) {
+            val roll = (step + 0.5) / 100.0
+            val chosen = ChallengePartnerSelector.pickWeightedPartner(
+                activeGender = PlayerGender.MASCULINO,
+                otherPlayers = otherPlayers,
+                randomRoll = roll
+            )
+            if (chosen?.gender == PlayerGender.FEMENINO) {
+                femalePicks++
+            }
+        }
+        assertEquals(75, femalePicks)
+
+        val orderedForMale = ChallengePartnerSelector.orderPartnersForDisplay(
+            activeGender = PlayerGender.MASCULINO,
+            otherPlayers = otherPlayers
+        )
+        assertEquals(PlayerGender.FEMENINO, orderedForMale.first().gender)
+        assertEquals(PlayerGender.MASCULINO, orderedForMale.last().gender)
     }
 
     @Test
@@ -122,5 +167,57 @@ class ExampleUnitTest {
         assertEquals(6 to 7, ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.SUAVE, 60))
         assertEquals(17 to 20, ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.PICANTE_18, 100))
         assertEquals(31 to 37, ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.PICANTE_18, 180))
+    }
+
+    @Test
+    fun regionalCatalogResolvesGpsLocationsAndInterpolatesAll80CardsCleanly() {
+        assertEquals(
+            RegionalStyleId.QUITO,
+            RegionalCatalog.resolveFromLocation(-0.1807, -78.4678, city = "Quito", countryCode = "EC", countryName = "Ecuador").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.GUAYAQUIL,
+            RegionalCatalog.resolveFromLocation(-2.1709, -79.9223, city = "Guayaquil", countryCode = "EC", countryName = "Ecuador").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.COLOMBIA,
+            RegionalCatalog.resolveFromLocation(6.2442, -75.5812, city = "Medellín", countryCode = "CO", countryName = "Colombia").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.MEXICO,
+            RegionalCatalog.resolveFromLocation(19.4326, -99.1332, city = "Ciudad de México", countryCode = "MX", countryName = "México").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.PERU,
+            RegionalCatalog.resolveFromLocation(-12.0464, -77.0428, city = "Lima", countryCode = "PE", countryName = "Perú").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.ARGENTINA,
+            RegionalCatalog.resolveFromLocation(-34.6037, -58.3816, city = "Buenos Aires", countryCode = "AR", countryName = "Argentina").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.CHILE,
+            RegionalCatalog.resolveFromLocation(-33.4489, -70.6693, city = "Santiago", countryCode = "CL", countryName = "Chile").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.ESPANA,
+            RegionalCatalog.resolveFromLocation(40.4168, -3.7038, city = "Madrid", countryCode = "ES", countryName = "España").profile.id
+        )
+        assertEquals(
+            RegionalStyleId.GLOBAL,
+            RegionalCatalog.resolveFromLocation(48.8566, 2.3522, city = "Paris", countryCode = "FR", countryName = "France").profile.id
+        )
+
+        RegionalCatalog.allProfiles.forEach { profile ->
+            assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.displayTitle.lowercase())
+            assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.shortTitle.lowercase())
+            QuitoContentCatalog.challenges.forEach { card ->
+                PlayerGender.entries.forEach { gender ->
+                    val rendered = card.promptFor(gender, profile)
+                    assertFalse("Unreplaced placeholder in ${card.id} for ${profile.id}: $rendered", "{" in rendered || "}" in rendered)
+                    assertTrue(rendered.isNotBlank())
+                }
+            }
+        }
     }
 }

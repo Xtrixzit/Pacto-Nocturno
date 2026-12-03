@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.QuitoRanks
@@ -61,7 +62,10 @@ fun GameFinishedSection(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ChullaVidaBoxHeader()
+        ChullaVidaBoxHeader(
+            regionalProfile = state.regionalProfile,
+            detectedPlaceLabel = state.detectedPlaceLabel
+        )
 
         Surface(
             modifier = Modifier
@@ -100,7 +104,9 @@ fun GameFinishedSection(
                         text = "${winner.avatarEmoji} ${winner.name}",
                         style = MaterialTheme.typography.displayLarge,
                         color = Color.White,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${winner.score} pts • ${winner.completedRetos} retos cumplidos • 🥃 ${winner.shotsTaken} shots",
@@ -139,7 +145,7 @@ fun GameFinishedSection(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Chulla Vida es únicamente un juego de entretenimiento para adultos (+18). Al terminar la partida o alcanzar la meta del ganador, no nos responsabilizamos de lo que pueda o no suceder con los participantes, sus decisiones, acciones o consumo de bebidas.",
+                        text = "${state.regionalProfile.displayTitle} es únicamente un juego de entretenimiento para adultos (+18). Al terminar la partida o alcanzar la meta del ganador, no nos responsabilizamos de lo que pueda o no suceder con los participantes, sus decisiones, acciones o consumo de bebidas.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = PearlText
                     )
@@ -192,7 +198,9 @@ fun GameFinishedSection(
                                 Text(
                                     text = player.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = PearlText
+                                    color = PearlText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${QuitoRanks.getRankTitle(player.score)} • 🥃 ${player.shotsTaken} shots",

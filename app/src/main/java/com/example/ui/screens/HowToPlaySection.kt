@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.RegionalCatalog
+import com.example.data.RegionalProfile
+import com.example.data.RegionalStyleId
 import com.example.ui.components.ChullaVidaBoxHeader
 import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
@@ -52,10 +55,15 @@ import com.example.ui.theme.VelvetWineSurface
 @Composable
 fun HowToPlaySection(
     hasPlayersInRoom: Boolean,
+    regionalProfile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+    detectedPlaceLabel: String? = null,
     onContinueToDice: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ChullaVidaBoxHeader()
+        ChullaVidaBoxHeader(
+            regionalProfile = regionalProfile,
+            detectedPlaceLabel = detectedPlaceLabel
+        )
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -80,14 +88,14 @@ fun HowToPlaySection(
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "¿De qué va Chulla Vida?",
+                        text = "¿De qué va ${regionalProfile.displayTitle}?",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Text(
-                    text = "Es un juego social para adultos de preguntas y retos ('Reto o Shot') inspirado en La Profecía, pensado para romper el hielo entre amigos con humor y un toque ecuatoriano.",
+                    text = "Es un juego social +18 de preguntas, confesiones y retos ('Reto o Shot') con mecánica original de dados y cartas por intensidad, adaptado automáticamente por GPS al ${regionalProfile.styleBadge.lowercase()} (${regionalProfile.defaultPlaceLabel}).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText
                 )

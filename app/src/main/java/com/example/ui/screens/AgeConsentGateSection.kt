@@ -59,7 +59,10 @@ fun AgeConsentGateSection(
     onEnterGame: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ChullaVidaBoxHeader()
+        ChullaVidaBoxHeader(
+            regionalProfile = state.regionalProfile,
+            detectedPlaceLabel = state.detectedPlaceLabel
+        )
 
         Surface(
             modifier = Modifier.fillMaxWidth(),

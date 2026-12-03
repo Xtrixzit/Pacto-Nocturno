@@ -84,12 +84,18 @@ class ExampleRobolectricTest {
         vm.openConsentGate()
         assertEquals(GameStage.REVEAL_CARD, vm.uiState.value.stage)
 
-        // Taking shots always works directly and advances turn
+        // Taking shots awards 0 points and advances turn
         val firstPlayerId = vm.uiState.value.activePlayer.id
         vm.declineAndDrinkShots()
         assertEquals(GameStage.PICK_CARD, vm.uiState.value.stage)
         val updatedFirst = vm.uiState.value.players.first { it.id == firstPlayerId }
         assertEquals(drawn!!.shotsPenalty, updatedFirst.shotsTaken)
+        assertEquals(0, updatedFirst.score)
+
+        vm.editPlayer(firstPlayerId, "  carlos andres  ", PlayerGender.MASCULINO)
+        val edited = vm.uiState.value.players.first { it.id == firstPlayerId }
+        assertEquals("Carlos Andres", edited.name)
+        assertEquals(PlayerGender.MASCULINO, edited.gender)
 
         // Next player completes a SUAVE card and receives points scaled to 60-point goal
         val secondPlayerId = vm.uiState.value.activePlayer.id

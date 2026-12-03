@@ -1,5 +1,8 @@
 package com.example.data.model
 
+import com.example.data.RegionalCatalog
+import com.example.data.RegionalProfile
+import com.example.data.RegionalStyleId
 import java.text.Normalizer
 
 enum class PlayerGender(val label: String, val badge: String) {
@@ -16,68 +19,85 @@ enum class ChallengeTargetGender {
 
 object NameGenderDetector {
     private val femaleNames = setOf(
-        "abigail", "adriana", "agustina", "ailyn", "alejandra", "alessandra", "alicia",
-        "alison", "allison", "amanda", "amelia", "ana", "anabel", "anahi", "andrea",
-        "angela", "angelica", "angie", "antonella", "antonia", "ariana", "ashley",
-        "astrid", "barbara", "beatriz", "belen", "bertha", "bianca", "blanca", "brenda",
-        "brithany", "camila", "carla", "carmen", "carolina", "catalina", "cecilia",
-        "celeste", "chloe", "cintia", "clara", "claudia", "constanza", "cristina",
-        "cynthia", "daniela", "dayana", "debora", "denisse", "diana", "domenica",
-        "dulce", "edith", "elena", "elizabeth", "emilia", "emily", "erika", "esmeralda",
-        "estefania", "estefany", "esther", "evelyn", "fabiola", "fatima", "fernanda",
-        "fiorella", "florencia", "flor", "francisca", "gabriela", "gaby", "genesis",
-        "georgina", "giselle", "gloria", "graciela", "guadalupe", "helen", "iliana",
-        "ines", "ingrid", "irene", "isabel", "isabela", "isabella", "ivanna", "ivonne",
-        "jacqueline", "janeth", "jazmin", "jennifer", "jessica", "jimena", "joanna",
-        "johanna", "josselyn", "juana", "judith", "julia", "juliana", "julieta", "karen",
-        "karina", "karla", "katherine", "katty", "kelly", "kendra", "kerly", "keyla",
-        "kimberly", "kiara", "lara", "laura", "leidy", "leslie", "leticia", "lidia",
-        "liliana", "lina", "lissette", "liz", "lizbeth", "lorena", "lourdes", "lucia",
-        "luciana", "luisa", "luz", "maite", "manuela", "mar", "marcela", "margarita",
-        "maria", "mariana", "maribel", "marilyn", "marisol", "marta", "martha",
-        "martina", "maya", "mayra", "melanie", "melany", "melissa", "mercedes", "mia",
-        "micaela", "michelle", "milagros", "mireya", "miriam", "mishell", "monica",
-        "monserrat", "nadia", "natalia", "nathaly", "nayeli", "nicole", "nina", "noelia",
-        "noemi", "norma", "nuria", "olga", "pamela", "paola", "patricia", "paula",
-        "paulina", "pilar", "priscila", "rachel", "raquel", "rebeca", "regina", "renata",
-        "rocio", "romina", "rosa", "rosario", "roxana", "ruby", "ruth", "sabrina",
-        "salome", "samanta", "samantha", "sandra", "sara", "sarah", "scarlett", "selena",
-        "sharon", "sheila", "silvia", "sofia", "sol", "soledad", "sonia", "stephanie",
-        "susana", "tamar", "tamara", "tania", "tatiana", "teresa", "thalia", "valentina",
-        "valeria", "vanessa", "veronica", "victoria", "violeta", "virginia", "viviana",
-        "wendy", "ximena", "yadira", "yanina", "yasmin", "yesenia", "yessenia", "yolanda",
-        "zoe", "vale"
+        "abigail", "abril", "adriana", "agustina", "ailyn", "alejandra", "alessandra", "alicia",
+        "alison", "allison", "amanda", "amelia", "amparo", "ana", "anabel", "anahi", "andrea",
+        "angela", "angelica", "angie", "antonella", "antonia", "ariana", "ashley", "astrid",
+        "barbara", "beatriz", "belen", "bertha", "bianca", "blanca", "brenda", "brithany",
+        "cami", "camila", "carla", "carmen", "carolina", "catalina", "cecilia", "celeste",
+        "celia", "chloe", "cindhy", "cindy", "cinthia", "cintia", "clara", "claudia", "consuelo",
+        "constanza", "cristina", "cynthia", "daniela", "danna", "dayana", "debora", "denisse",
+        "diana", "dolores", "domenica", "dulce", "edith", "elena", "elizabeth", "emilia",
+        "emily", "erika", "esmeralda", "estefania", "estefany", "esther", "evelyn", "fabiola",
+        "fatima", "fernanda", "fiorella", "flor", "florencia", "francisca", "gabriela", "gaby",
+        "genesis", "georgina", "gisela", "giselle", "gissela", "gloria", "graciela", "guadalupe",
+        "heidi", "helen", "iliana", "ines", "ingrid", "irene", "isabel", "isabela", "isabella",
+        "ivanna", "ivonne", "jacqueline", "janeth", "jazmin", "jennifer", "jessica", "jimena",
+        "joanna", "johanna", "josselyn", "juana", "judith", "julia", "juliana", "julieta",
+        "karen", "karina", "karla", "karol", "katherine", "kathy", "katty", "kelly", "kendra",
+        "kerly", "keyla", "kiara", "kimberly", "lara", "laura", "leidy", "leslie", "leticia",
+        "lia", "lidia", "liliana", "lina", "liseth", "lisseth", "lissette", "liz", "lizbeth",
+        "lizeth", "lorena", "lourdes", "lucia", "luciana", "luisa", "luz", "maite", "majo",
+        "manuela", "mar", "marcela", "margarita", "maria", "mariana", "maribel", "marilyn",
+        "marisol", "marjorie", "marta", "martha", "martina", "maya", "mayra", "melanie",
+        "melany", "melissa", "mercedes", "mia", "micaela", "michelle", "milagros", "mireya",
+        "miriam", "mishell", "monica", "monserrat", "montserrat", "myriam", "nadia", "natalia",
+        "nathaly", "nati", "nayeli", "nicole", "nina", "noelia", "noemi", "nora", "norma",
+        "nuria", "olga", "pamela", "paola", "patricia", "paula", "paulette", "paulina",
+        "pilar", "priscila", "rachel", "rafaela", "raquel", "rebeca", "regina", "renata",
+        "rocio", "romina", "rosa", "rosario", "roxana", "ruby", "ruth", "sabrina", "salome",
+        "samanta", "samantha", "sandra", "sara", "sarah", "scarlett", "selena", "sharon",
+        "sheila", "silvia", "sofia", "sol", "solange", "soledad", "sonia", "steffany",
+        "stephanie", "stephany", "susana", "tamar", "tamara", "tania", "tatiana", "teresa",
+        "thalia", "vale", "valentina", "valeria", "vanessa", "veronica", "victoria", "violeta",
+        "virginia", "viviana", "wendy", "ximena", "yadira", "yanina", "yasmin", "yesenia",
+        "yessenia", "yolanda", "zoe"
     )
 
     private val maleNames = setOf(
         "aaron", "abel", "abraham", "adrian", "agustin", "alan", "alberto", "alejandro",
-        "alejo", "alexander", "alfonso", "alfredo", "alonso", "alvaro", "andres", "angel",
-        "anibal", "anthony", "antonio", "armando", "arturo", "augusto", "axel", "bautista",
-        "benjamin", "borja", "brandon", "brayan", "bryan", "bruno", "byron", "camilo",
-        "carlos", "cesar", "christian", "christopher", "claudio", "clemente", "cristian",
-        "cristobal", "damian", "daniel", "dante", "dario", "david", "dennis", "diego",
-        "dylan", "edgar", "edison", "eduardo", "edwin", "elias", "emiliano", "emilio",
-        "enrique", "erick", "erik", "ernesto", "esteban", "fabian", "fabricio", "federico",
-        "felipe", "fernando", "francisco", "franco", "franklin", "gabriel", "gael",
-        "gerardo", "german", "gonzalo", "guillermo", "gustavo", "hector", "henry",
-        "hernan", "hugo", "ian", "ignacio", "iker", "isaac", "ismael", "israel", "ivan",
-        "jairo", "jaime", "javier", "jean", "jefferson", "jeremy", "jesus", "jhon",
-        "jhonatan", "joaquin", "joel", "john", "jonathan", "jorge", "jose", "joshua",
-        "josue", "juan", "julian", "julio", "kevin", "kleber", "leandro", "leonardo",
-        "liam", "lorenzo", "luca", "lucas", "luis", "manuel", "marco", "marcos",
-        "mariano", "mario", "marlon", "martin", "mateo", "matias", "mauricio", "max",
-        "maximiliano", "michael", "miguel", "moises", "nelson", "nicolas", "noah", "noe",
-        "omar", "oscar", "oswaldo", "pablo", "patricio", "paul", "pedro", "rafael",
-        "ramiro", "raul", "renato", "ricardo", "richard", "roberto", "rodrigo", "ronald",
-        "ruben", "salvador", "samuel", "santiago", "saul", "sebastian", "sebas", "sergio",
-        "simon", "steven", "stiven", "thiago", "tomas", "vicente", "victor", "walter",
-        "wilson", "xavier"
+        "alejo", "alexander", "alexis", "alfonso", "alfredo", "alonso", "alvaro", "andres",
+        "angel", "anibal", "anthony", "antonio", "armando", "arturo", "augusto", "axel",
+        "bautista", "benjamin", "bolivar", "borja", "brandon", "brayan", "bruno", "bryan",
+        "byron", "camilo", "carlos", "cesar", "christian", "christopher", "claudio", "clemente",
+        "cristian", "cristobal", "damian", "daniel", "dante", "dario", "david", "denis",
+        "dennis", "diego", "dylan", "edgar", "edison", "eduardo", "edwin", "elias",
+        "emiliano", "emilio", "enrique", "erick", "erik", "ernesto", "esteban", "fabian",
+        "fabricio", "federico", "felipe", "fernando", "francisco", "franco", "franklin",
+        "gabriel", "gael", "geovanny", "gerardo", "german", "giovanny", "gonzalo", "guillermo",
+        "gustavo", "hector", "henry", "hernan", "hugo", "humberto", "ian", "ignacio",
+        "iker", "isaac", "ismael", "israel", "ivan", "jairo", "jaime", "javier",
+        "jean", "jefferson", "jeremy", "jesus", "jhon", "jhonatan", "jhonny", "joaquin",
+        "joel", "john", "jonathan", "jorge", "jose", "joshua", "josue", "juan",
+        "julian", "julio", "kelvin", "kevin", "kleber", "leandro", "lenin", "leonardo",
+        "liam", "lorenzo", "luca", "lucas", "luis", "manuel", "marcelo", "marco",
+        "marcos", "mariano", "mario", "marlon", "martin", "mateo", "mati", "matias",
+        "mauricio", "max", "maximiliano", "michael", "miguel", "moises", "nelson", "nicolas",
+        "noah", "noe", "omar", "oscar", "oswaldo", "pablo", "patricio", "paul",
+        "pedro", "rafael", "ramiro", "raul", "renato", "ricardo", "richard", "roberto",
+        "rodrigo", "ronald", "ronny", "ruben", "salvador", "samuel", "santi", "santiago",
+        "saul", "sebas", "sebastian", "sergio", "simon", "steeven", "steven", "stiven",
+        "thiago", "tomas", "valentin", "vicente", "victor", "walter", "wilson", "xavier"
     )
 
     private val neutralNames = setOf(
         "alex", "andi", "andy", "ari", "charlie", "cris", "dani", "fer", "lu", "noa",
         "sam", "sasha"
     )
+
+    fun formatDisplayName(rawName: String): String {
+        val collapsed = rawName.trim()
+            .replace(Regex("\\s+"), " ")
+            .take(20)
+            .trim()
+        if (collapsed.isEmpty()) return ""
+        return collapsed.split(" ").joinToString(" ") { word ->
+            if (word.isNotEmpty() && word.first().isLowerCase()) {
+                word.replaceFirstChar { it.uppercase() }
+            } else {
+                word
+            }
+        }
+    }
 
     fun detect(rawName: String): PlayerGender {
         val firstWord = rawName.trim()
@@ -105,6 +125,70 @@ object NameGenderDetector {
                 normalized.endsWith("os") -> PlayerGender.MASCULINO
             else -> PlayerGender.NEUTRO
         }
+    }
+}
+
+object ChallengePartnerSelector {
+    private const val OPPOSITE_GENDER_PROBABILITY = 0.75
+
+    fun pickWeightedPartner(
+        activeGender: PlayerGender,
+        otherPlayers: List<Player>,
+        randomRoll: Double = kotlin.random.Random.nextDouble()
+    ): Player? {
+        if (otherPlayers.isEmpty()) return null
+        val preferredPool = when (activeGender) {
+            PlayerGender.MASCULINO -> otherPlayers.filter { it.gender == PlayerGender.FEMENINO }
+            PlayerGender.FEMENINO -> otherPlayers.filter { it.gender == PlayerGender.MASCULINO }
+            PlayerGender.NEUTRO -> emptyList()
+        }
+        val fallbackPool = otherPlayers.filterNot { it in preferredPool }
+
+        val roll = randomRoll.coerceIn(0.0, 0.999999)
+        return when {
+            preferredPool.isNotEmpty() && fallbackPool.isNotEmpty() -> {
+                if (roll < OPPOSITE_GENDER_PROBABILITY) {
+                    val idx = ((roll / OPPOSITE_GENDER_PROBABILITY) * preferredPool.size)
+                        .toInt()
+                        .coerceIn(0, preferredPool.lastIndex)
+                    preferredPool[idx]
+                } else {
+                    val idx = (((roll - OPPOSITE_GENDER_PROBABILITY) / (1.0 - OPPOSITE_GENDER_PROBABILITY)) * fallbackPool.size)
+                        .toInt()
+                        .coerceIn(0, fallbackPool.lastIndex)
+                    fallbackPool[idx]
+                }
+            }
+            preferredPool.isNotEmpty() -> {
+                val idx = (roll * preferredPool.size).toInt().coerceIn(0, preferredPool.lastIndex)
+                preferredPool[idx]
+            }
+            else -> {
+                val idx = (roll * otherPlayers.size).toInt().coerceIn(0, otherPlayers.lastIndex)
+                otherPlayers[idx]
+            }
+        }
+    }
+
+    fun orderPartnersForDisplay(
+        activeGender: PlayerGender,
+        otherPlayers: List<Player>
+    ): List<Player> = when (activeGender) {
+        PlayerGender.MASCULINO -> otherPlayers.sortedBy {
+            when (it.gender) {
+                PlayerGender.FEMENINO -> 0
+                PlayerGender.NEUTRO -> 1
+                PlayerGender.MASCULINO -> 2
+            }
+        }
+        PlayerGender.FEMENINO -> otherPlayers.sortedBy {
+            when (it.gender) {
+                PlayerGender.MASCULINO -> 0
+                PlayerGender.NEUTRO -> 1
+                PlayerGender.FEMENINO -> 2
+            }
+        }
+        PlayerGender.NEUTRO -> otherPlayers
     }
 }
 
@@ -178,10 +262,23 @@ data class QuitoChallenge(
     val requiresPartnerSelection: Boolean = false,
     val requiresDiceRollPartner: Boolean = false
 ) {
-    fun promptFor(gender: PlayerGender): String = when (gender) {
-        PlayerGender.FEMENINO -> promptFemale ?: prompt
-        PlayerGender.MASCULINO -> promptMale ?: prompt
-        PlayerGender.NEUTRO -> prompt
+    fun promptFor(
+        gender: PlayerGender,
+        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL)
+    ): String {
+        val base = when (gender) {
+            PlayerGender.FEMENINO -> promptFemale ?: prompt
+            PlayerGender.MASCULINO -> promptMale ?: prompt
+            PlayerGender.NEUTRO -> prompt
+        }
+        return base
+            .replace("{ZONA}", profile.partyZone)
+            .replace("{AUDIO_SALIDA}", profile.partyCallout)
+            .replace("{ACENTO}", profile.accentChallenge)
+            .replace("{FIESTA}", profile.partyWord)
+            .replace("{AMIGO}", profile.friendTerm)
+            .replace("{TRAGO}", profile.drinkWordSingular)
+            .replace("{TRAGOS}", profile.drinkWordPlural)
     }
 }
 
@@ -199,6 +296,7 @@ data class GamePreferences(
     val hasAcceptedFirstLaunchConsent: Boolean = false,
     val hasSeenFirstLaunchGuide: Boolean = false,
     val githubRepoSlug: String = "",
+    val preferredRegionId: String = "",
     val totalRetosDone: Int = 0,
     val totalShotsServed: Int = 0,
     val roundsPlayed: Int = 0

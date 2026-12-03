@@ -23,6 +23,7 @@ class PreferencesRepository(private val context: Context) {
         val CONSENT_ACCEPTED_FIRST_LAUNCH = booleanPreferencesKey("consent_accepted_first_launch")
         val GUIDE_SEEN_FIRST_LAUNCH = booleanPreferencesKey("guide_seen_first_launch")
         val GITHUB_REPO_SLUG = stringPreferencesKey("github_repo_slug")
+        val PREFERRED_REGION_ID = stringPreferencesKey("preferred_region_id")
         val TOTAL_RETOS_DONE = intPreferencesKey("total_retos_done")
         val TOTAL_SHOTS_SERVED = intPreferencesKey("total_shots_served")
         val ROUNDS_PLAYED = intPreferencesKey("rounds_played")
@@ -34,6 +35,7 @@ class PreferencesRepository(private val context: Context) {
             hasAcceptedFirstLaunchConsent = prefs[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] ?: false,
             hasSeenFirstLaunchGuide = prefs[Keys.GUIDE_SEEN_FIRST_LAUNCH] ?: false,
             githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG].orEmpty(),
+            preferredRegionId = prefs[Keys.PREFERRED_REGION_ID].orEmpty(),
             totalRetosDone = prefs[Keys.TOTAL_RETOS_DONE] ?: 0,
             totalShotsServed = prefs[Keys.TOTAL_SHOTS_SERVED] ?: 0,
             roundsPlayed = prefs[Keys.ROUNDS_PLAYED] ?: 0
@@ -55,6 +57,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setGithubRepoSlug(slug: String) {
         context.chullaDataStore.edit {
             it[Keys.GITHUB_REPO_SLUG] = GitHubRepoSlugParser.normalize(slug)
+        }
+    }
+
+    suspend fun setPreferredRegionId(regionId: String) {
+        context.chullaDataStore.edit {
+            it[Keys.PREFERRED_REGION_ID] = regionId
         }
     }
 

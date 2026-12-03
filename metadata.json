@@ -1,6 +1,6 @@
 {
   "name": "Chulla Vida",
-  "description": "Juego juvenil quiteño de dados, cartas por dificultad, retos +18, shots y jerga de Quito.",
+  "description": "Juego +18 de dados, 80 cartas por intensidad, shots y jerga adaptada por GPS según tu ciudad o país.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

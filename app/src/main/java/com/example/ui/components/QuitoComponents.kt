@@ -68,16 +68,23 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.BuildConfig
 import com.example.data.GitHubReleaseInfo
 import com.example.data.QuitoContentCatalog
+import com.example.data.RegionalCatalog
+import com.example.data.RegionalProfile
+import com.example.data.RegionalStyleId
 import com.example.data.UpdateCheckResult
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.NameGenderDetector
+import com.example.data.model.Player
 import com.example.data.model.PlayerGender
 import com.example.data.model.QuitoRanks
 import com.example.ui.ChullaVidaUiState
@@ -89,12 +96,12 @@ import com.example.ui.theme.DustyRoseText
 import com.example.ui.theme.EmojiYellow
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.PearlText
-import com.example.ui.theme.ProfeciaBlue
-import com.example.ui.theme.ProfeciaBlueDark
-import com.example.ui.theme.ProfeciaGreen
-import com.example.ui.theme.ProfeciaGreenDark
-import com.example.ui.theme.ProfeciaRed
-import com.example.ui.theme.ProfeciaRedDark
+import com.example.ui.theme.DeckBlue
+import com.example.ui.theme.DeckBlueDark
+import com.example.ui.theme.DeckGreen
+import com.example.ui.theme.DeckGreenDark
+import com.example.ui.theme.DeckRed
+import com.example.ui.theme.DeckRedDark
 import com.example.ui.theme.QuitoGold
 import com.example.ui.theme.RoseGlow
 import com.example.ui.theme.VelvetBorder
@@ -104,9 +111,18 @@ import com.example.ui.theme.VelvetWineSurface
 import com.example.ui.theme.WingPink
 
 @Composable
-fun ChullaVidaBoxHeader(modifier: Modifier = Modifier) {
+fun ChullaVidaBoxHeader(
+    regionalProfile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+    detectedPlaceLabel: String? = null,
+    onRegionClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onRegionClick != null) Modifier.clickable(onClick = onRegionClick) else Modifier
+            ),
         shape = RoundedCornerShape(24.dp),
         color = VelvetBurgundy,
         shadowElevation = 6.dp,
@@ -155,20 +171,24 @@ fun ChullaVidaBoxHeader(modifier: Modifier = Modifier) {
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "✦ EDICIÓN QUITO • +18 ✦",
+                    text = regionalProfile.editionTag,
                     style = MaterialTheme.typography.labelSmall,
                     color = RoseGlow,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Chulla Vida",
+                    text = regionalProfile.displayTitle,
                     style = MaterialTheme.typography.displayLarge,
                     color = PearlText
                 )
+                val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
+                val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
                 Text(
-                    text = "Dados, Cartas y Shots",
+                    text = "${locationSubtitle}Dados, Cartas y $drinkPluralCap",
                     style = MaterialTheme.typography.labelMedium,
-                    color = DustyRoseText
+                    color = DustyRoseText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -176,16 +196,16 @@ fun ChullaVidaBoxHeader(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ProfeciaCardShell(
+fun ChallengeDeckCardShell(
     intensity: ChallengeIntensity,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val (bgTop, bgBottom) = when (intensity) {
-        ChallengeIntensity.SUAVE -> ProfeciaBlue to ProfeciaBlueDark
-        ChallengeIntensity.INTERMEDIO -> ProfeciaGreen to ProfeciaGreenDark
-        ChallengeIntensity.PICANTE_18 -> ProfeciaRed to ProfeciaRedDark
+        ChallengeIntensity.SUAVE -> DeckBlue to DeckBlueDark
+        ChallengeIntensity.INTERMEDIO -> DeckGreen to DeckGreenDark
+        ChallengeIntensity.PICANTE_18 -> DeckRed to DeckRedDark
     }
 
     val clickableModifier = if (onClick != null) {
@@ -248,7 +268,7 @@ fun ProfeciaCardShell(
 }
 
 @Composable
-fun ProfeciaDeckEmblem(
+fun ChallengeDeckEmblem(
     intensity: ChallengeIntensity,
     modifier: Modifier = Modifier
 ) {
@@ -575,6 +595,101 @@ fun AddPlayerDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditPlayerDialog(
+    player: Player,
+    onDismiss: () -> Unit,
+    onSave: (name: String, gender: PlayerGender) -> Unit
+) {
+    var name by remember(player.id) { mutableStateOf(player.name) }
+    var selectedGender by remember(player.id) { mutableStateOf(player.gender) }
+    var manualGenderOverride by remember(player.id) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Corregir Jugador", style = MaterialTheme.typography.headlineMedium)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = PearlText)
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        if (!manualGenderOverride) {
+                            selectedGender = NameGenderDetector.detect(it)
+                        }
+                    },
+                    label = { Text("Nombre del jugador") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_player_name_input")
+                )
+
+                Text(
+                    text = "Género:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PlayerGender.entries.forEach { gender ->
+                        FilterChip(
+                            selected = selectedGender == gender,
+                            onClick = {
+                                selectedGender = gender
+                                manualGenderOverride = true
+                            },
+                            label = { Text("${gender.badge} ${gender.label}") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = VelvetWineSurface,
+                                labelColor = PearlText,
+                                selectedContainerColor = RoseContainerDark,
+                                selectedLabelColor = PearlText
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onSave(name, selectedGender)
+                        onDismiss()
+                    }
+                },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.testTag("confirm_edit_player_button")
+            ) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = DustyRoseText)
+            }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScoreboardModalSheet(
@@ -654,7 +769,9 @@ fun ScoreboardModalSheet(
                                 Text(
                                     text = "${player.name} (${player.gender.badge})",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = PearlText
+                                    color = PearlText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 val turnStr = player.turnOrder?.let { "Jugador #$it • " } ?: ""
                                 Text(
@@ -856,8 +973,146 @@ fun ScoreboardModalSheet(
 }
 
 @Composable
+fun RegionStylePickerDialog(
+    currentProfile: RegionalProfile,
+    detectedPlaceLabel: String?,
+    isDetectingLocation: Boolean,
+    isAutoGpsActive: Boolean,
+    onRequestGpsDetect: () -> Unit,
+    onSelectRegion: (RegionalStyleId) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Public,
+                        contentDescription = null,
+                        tint = QuitoGold
+                    )
+                    Text("Estilo y Jerga Regional", style = MaterialTheme.typography.headlineMedium)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = PearlText)
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "El título del juego y la jerga de las cartas se adaptan al lugar donde estés jugando.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+
+                Button(
+                    onClick = {
+                        onRequestGpsDetect()
+                        onDismiss()
+                    },
+                    enabled = !isDetectingLocation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("gps_detect_region_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = QuitoGold,
+                        contentColor = InkBlack
+                    )
+                ) {
+                    Icon(Icons.Rounded.MyLocation, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isDetectingLocation) {
+                            "Detectando GPS..."
+                        } else if (isAutoGpsActive && detectedPlaceLabel != null) {
+                            "Actualizar por GPS ($detectedPlaceLabel)"
+                        } else {
+                            "Detectar automáticamente por GPS"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                RegionalCatalog.allProfiles.forEach { profile ->
+                    val selected = profile.id == currentProfile.id
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                onSelectRegion(profile.id)
+                                onDismiss()
+                            }
+                            .testTag("region_option_${profile.id.name.lowercase()}"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) RoseContainerDark else VelvetWineSurface,
+                        border = BorderStroke(
+                            width = if (selected) 1.8.dp else 1.dp,
+                            color = if (selected) QuitoGold else VelvetBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${profile.displayTitle} (${profile.defaultPlaceLabel})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PearlText
+                                )
+                                Text(
+                                    text = "${profile.styleBadge} • ${profile.partyWord} • ${profile.partyZone}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) RoseGlow else DustyRoseText
+                                )
+                            }
+                            if (selected) {
+                                Text(
+                                    text = "Activo",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = QuitoGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Listo", color = PearlText)
+            }
+        }
+    )
+}
+
+@Composable
 fun UpdateAvailableDialog(
     release: GitHubReleaseInfo,
+    appTitle: String = "Chulla Vida",
     onDismiss: () -> Unit,
     onOpenDownload: (String) -> Unit
 ) {
@@ -884,9 +1139,9 @@ fun UpdateAvailableDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (hasDirectApk) {
-                        "Hay una actualización de Chulla Vida (tienes v${BuildConfig.VERSION_NAME}). Al pulsar descargar se bajará el APK instalable desde GitHub."
+                        "Hay una actualización de $appTitle (tienes v${BuildConfig.VERSION_NAME}). Al pulsar descargar se bajará el APK instalable desde GitHub."
                     } else {
-                        "Hay una actualización de Chulla Vida (tienes v${BuildConfig.VERSION_NAME}) disponible en GitHub."
+                        "Hay una actualización de $appTitle (tienes v${BuildConfig.VERSION_NAME}) disponible en GitHub."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText

@@ -19,12 +19,12 @@ val CrimsonDeep = Color(0xFF8C0D24)
 val RoseGlow = Color(0xFFFF6B86)
 val RoseContainerDark = Color(0xFF47111E)
 
-val ProfeciaBlue = Color(0xFF2874E0)
-val ProfeciaBlueDark = Color(0xFF133E82)
-val ProfeciaGreen = Color(0xFF33A35D)
-val ProfeciaGreenDark = Color(0xFF185B32)
-val ProfeciaRed = Color(0xFFE01E3C)
-val ProfeciaRedDark = Color(0xFF7D091D)
+val DeckBlue = Color(0xFF2874E0)
+val DeckBlueDark = Color(0xFF133E82)
+val DeckGreen = Color(0xFF33A35D)
+val DeckGreenDark = Color(0xFF185B32)
+val DeckRed = Color(0xFFE01E3C)
+val DeckRedDark = Color(0xFF7D091D)
 
 // Accents
 val QuitoGold = Color(0xFFFFB84D)

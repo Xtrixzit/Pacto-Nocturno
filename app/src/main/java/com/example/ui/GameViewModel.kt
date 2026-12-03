@@ -4,12 +4,17 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.data.AndroidGpsLocationDetector
 import com.example.data.GitHubRepoSlugParser
 import com.example.data.GitHubUpdateChecker
 import com.example.data.PreferencesRepository
 import com.example.data.QuitoContentCatalog
+import com.example.data.RegionalCatalog
+import com.example.data.RegionalProfile
+import com.example.data.RegionalStyleId
 import com.example.data.UpdateCheckResult
 import com.example.data.model.ChallengeIntensity
+import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ConsentAgreement
@@ -56,6 +61,11 @@ data class ChullaVidaUiState(
     val isRollingChallengeDice: Boolean = false,
     val statusBanner: String? = null,
     val preferences: GamePreferences = GamePreferences(),
+    val regionalProfile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+    val detectedPlaceLabel: String? = null,
+    val isDetectingLocation: Boolean = false,
+    val hasLocationPermission: Boolean = false,
+    val locationStatusText: String? = null,
     val isCheckingUpdates: Boolean = false,
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.NotConfigured,
     val updateBannerDismissed: Boolean = false
@@ -95,19 +105,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferencesRepository = PreferencesRepository(application.applicationContext)
     private val updateChecker = GitHubUpdateChecker()
+    private val locationDetector = AndroidGpsLocationDetector(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(ChullaVidaUiState())
+    private val _uiState = MutableStateFlow(
+        ChullaVidaUiState(hasLocationPermission = locationDetector.hasLocationPermission())
+    )
     val uiState: StateFlow<ChullaVidaUiState> = _uiState.asStateFlow()
 
     private var diceRollJob: Job? = null
     private var challengeDiceRollJob: Job? = null
+    private var locationJob: Job? = null
     private val usedCardIds = mutableSetOf<String>()
     private var userManuallyOpenedConsent = false
     private var hasAutoCheckedUpdates = false
+    private var hasAutoDetectedLocation = false
 
     init {
         viewModelScope.launch {
             preferencesRepository.preferencesFlow.collect { prefs ->
+                val hasPerm = locationDetector.hasLocationPermission()
                 _uiState.update { state ->
                     val shouldSkipConsent = prefs.hasAcceptedFirstLaunchConsent &&
                         !userManuallyOpenedConsent &&
@@ -117,10 +133,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         state.stage
                     }
+                    val resolvedProfile = if (prefs.preferredRegionId.isNotBlank()) {
+                        RegionalCatalog.profileByName(prefs.preferredRegionId)
+                    } else {
+                        state.regionalProfile
+                    }
                     state.copy(
                         preferences = prefs,
                         stage = resolvedStage,
                         hasEnteredSession = if (shouldSkipConsent) true else state.hasEnteredSession,
+                        hasLocationPermission = hasPerm,
+                        regionalProfile = resolvedProfile,
                         consentAgreement = if (shouldSkipConsent) {
                             ConsentAgreement(
                                 allPlayersOver18 = true,
@@ -130,11 +153,101 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         } else state.consentAgreement
                     )
                 }
+                if (prefs.preferredRegionId.isBlank() && hasPerm && !hasAutoDetectedLocation) {
+                    hasAutoDetectedLocation = true
+                    detectLocationByGps()
+                }
                 if (!hasAutoCheckedUpdates && prefs.githubRepoSlug.isNotBlank()) {
                     hasAutoCheckedUpdates = true
                     checkForAppUpdates(prefs.githubRepoSlug)
                 }
             }
+        }
+    }
+
+    // ---- GPS REGIONAL STYLE DETECTION ----
+
+    fun onLocationPermissionResult(granted: Boolean) {
+        val hasPerm = granted || locationDetector.hasLocationPermission()
+        _uiState.update {
+            it.copy(
+                hasLocationPermission = hasPerm,
+                locationStatusText = if (!hasPerm) {
+                    "GPS desactivado: usando ${it.regionalProfile.styleBadge}. Puedes elegir región manualmente."
+                } else {
+                    it.locationStatusText
+                }
+            )
+        }
+        if (hasPerm) {
+            hasAutoDetectedLocation = true
+            detectLocationByGps()
+        }
+    }
+
+    fun detectLocationByGps() {
+        val hasPerm = locationDetector.hasLocationPermission()
+        if (!hasPerm) {
+            _uiState.update {
+                it.copy(
+                    hasLocationPermission = false,
+                    isDetectingLocation = false,
+                    locationStatusText = "Permite acceso a ubicación para adaptar el título y la jerga por GPS."
+                )
+            }
+            return
+        }
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    hasLocationPermission = true,
+                    isDetectingLocation = true,
+                    locationStatusText = "Detectando ubicación por GPS..."
+                )
+            }
+            if (_uiState.value.preferences.preferredRegionId.isNotBlank()) {
+                preferencesRepository.setPreferredRegionId("")
+            }
+            val detected = locationDetector.detectRegionalStyle()
+            if (detected != null) {
+                _uiState.update {
+                    it.copy(
+                        regionalProfile = detected.profile,
+                        detectedPlaceLabel = detected.placeLabel,
+                        isDetectingLocation = false,
+                        locationStatusText = "📍 ${detected.placeLabel} • ${detected.profile.styleBadge}"
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isDetectingLocation = false,
+                        locationStatusText = "No se pudo obtener señal GPS ahora. Puedes elegir tu región manualmente."
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectRegionStyle(styleId: RegionalStyleId?) {
+        if (styleId == null) {
+            hasAutoDetectedLocation = true
+            detectLocationByGps()
+            return
+        }
+        locationJob?.cancel()
+        val profile = RegionalCatalog.profileFor(styleId)
+        _uiState.update {
+            it.copy(
+                regionalProfile = profile,
+                detectedPlaceLabel = profile.defaultPlaceLabel,
+                isDetectingLocation = false,
+                locationStatusText = "Región fijada: ${profile.defaultPlaceLabel} • ${profile.styleBadge}"
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.setPreferredRegionId(styleId.name)
         }
     }
 
@@ -238,12 +351,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         avatarEmoji: String,
         genderOverride: PlayerGender? = null
     ) {
-        val trimmed = rawName.trim()
-        if (trimmed.isEmpty()) return
-        val detectedGender = genderOverride ?: NameGenderDetector.detect(trimmed)
+        val formatted = NameGenderDetector.formatDisplayName(rawName)
+        if (formatted.isEmpty()) return
+        val detectedGender = genderOverride ?: NameGenderDetector.detect(formatted)
         val newPlayer = Player(
             id = UUID.randomUUID().toString(),
-            name = trimmed.take(20),
+            name = formatted,
             avatarEmoji = avatarEmoji,
             gender = detectedGender,
             turnOrder = _uiState.value.players.size + 1
@@ -252,6 +365,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 players = state.players + newPlayer,
                 statusBanner = null
+            )
+        }
+    }
+
+    fun editPlayer(
+        playerId: String,
+        rawName: String,
+        gender: PlayerGender
+    ) {
+        val formatted = NameGenderDetector.formatDisplayName(rawName)
+        if (formatted.isEmpty()) return
+        _uiState.update { state ->
+            state.copy(
+                players = state.players.map { player ->
+                    if (player.id == playerId) {
+                        player.copy(name = formatted, gender = gender)
+                    } else player
+                }
             )
         }
     }
@@ -545,7 +676,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         challengeDiceRollJob = viewModelScope.launch {
             _uiState.update { it.copy(isRollingChallengeDice = true) }
 
-            val targetPlayer = candidates.random()
+            val targetPlayer = ChallengePartnerSelector.pickWeightedPartner(
+                activeGender = currentState.activePlayer.gender,
+                otherPlayers = candidates
+            ) ?: candidates.random()
             val targetNumber = targetPlayer.turnOrder ?: (currentState.players.indexOf(targetPlayer) + 1)
             val useTwoDice = currentState.players.size > 6
 
@@ -713,7 +847,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val shots = card.shotsPenalty
         val playerName = currentState.activePlayer.name
-        val shotWord = if (shots == 1) "shot" else "shots"
+        val shotWord = if (shots == 1) {
+            currentState.regionalProfile.drinkWordSingular
+        } else {
+            currentState.regionalProfile.drinkWordPlural
+        }
 
         _uiState.update { state ->
             val updatedPlayers = state.players.mapIndexed { idx, p ->
@@ -737,7 +875,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 challengeDiceDie2 = null,
                 challengeDicePartnerId = null,
                 isRollingChallengeDice = false,
-                statusBanner = "🥃 $playerName toma $shots $shotWord. Turno de Jugador #$nextOrder (${nextPlayer.name})."
+                statusBanner = "🥃 $playerName toma $shots $shotWord (0 pts). Turno de Jugador #$nextOrder (${nextPlayer.name})."
             )
         }
         viewModelScope.launch { preferencesRepository.incrementShotsServed(shots) }
@@ -799,5 +937,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         diceRollJob?.cancel()
         challengeDiceRollJob?.cancel()
+        locationJob?.cancel()
     }
 }
