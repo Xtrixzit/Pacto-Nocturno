@@ -1,0 +1,1665 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.QuitoContentCatalog
+import com.example.data.UpdateCheckResult
+import com.example.data.model.ChallengeIntensity
+import com.example.data.model.ChallengePointsCalculator
+import com.example.data.model.NameGenderDetector
+import com.example.data.model.Player
+import com.example.data.model.PlayerGender
+import com.example.data.model.QuitoChallenge
+import com.example.ui.ChullaVidaUiState
+import com.example.ui.GameStage
+import com.example.ui.components.AddPlayerDialog
+import com.example.ui.components.ChullaVidaBoxHeader
+import com.example.ui.components.DieFace
+import com.example.ui.components.ProfeciaCardShell
+import com.example.ui.components.ProfeciaDeckEmblem
+import com.example.ui.components.ScoreboardModalSheet
+import com.example.ui.components.UpdateAvailableDialog
+import com.example.ui.components.openExternalUrl
+import com.example.ui.theme.CrimsonPrimary
+import com.example.ui.theme.DustyRoseText
+import com.example.ui.theme.ExitoVerde
+import com.example.ui.theme.InkBlack
+import com.example.ui.theme.NightObsidian
+import com.example.ui.theme.PearlText
+import com.example.ui.theme.ProfeciaBlue
+import com.example.ui.theme.ProfeciaGreen
+import com.example.ui.theme.ProfeciaRed
+import com.example.ui.theme.QuitoGold
+import com.example.ui.theme.RoseContainerDark
+import com.example.ui.theme.RoseGlow
+import com.example.ui.theme.VelvetBorder
+import com.example.ui.theme.VelvetBurgundy
+import com.example.ui.theme.VelvetWineSurface
+
+@Composable
+fun ChullaVidaScreen(
+    state: ChullaVidaUiState,
+    onSetAge18Confirmed: (Boolean) -> Unit,
+    onSetTermsAccepted: (Boolean) -> Unit,
+    onSetMutualConsentConfirmed: (Boolean) -> Unit,
+    onAcceptAllClauses: () -> Unit,
+    onEnterGameAfterConsent: () -> Unit,
+    onContinueFromHowToPlay: () -> Unit,
+    onOpenHowToPlay: () -> Unit,
+    onOpenConsentGate: () -> Unit,
+    onRollPlayerDice: (String) -> Unit,
+    onRollAllDice: () -> Unit,
+    onStartCardGame: () -> Unit,
+    onOpenDiceLobby: () -> Unit,
+    onClearDiceRolls: () -> Unit,
+    onDrawCard: (ChallengeIntensity) -> Unit,
+    onRollChallengePartnerDice: () -> Unit,
+    onSelectPartner: (String) -> Unit,
+    onCompleteCardSuccess: () -> Unit,
+    onDeclineAndDrinkShots: () -> Unit,
+    onNextPlayer: () -> Unit,
+    onAddPlayer: (String, String, PlayerGender?) -> Unit,
+    onUpdatePlayerGender: (String, PlayerGender) -> Unit,
+    onRemovePlayer: (String) -> Unit,
+    onResetScores: () -> Unit,
+    onSetHaptics: (Boolean) -> Unit,
+    onSaveGithubRepo: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDismissUpdateNotice: () -> Unit,
+    onSetTargetWinnerScore: (Int) -> Unit,
+    onFinishGameNow: () -> Unit,
+    onDismissFinishDisclaimer: () -> Unit,
+    onPlayAgain: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var showAddPlayerDialog by remember { mutableStateOf(false) }
+    var showScoreboardSheet by remember { mutableStateOf(false) }
+
+    val availableRelease = (state.updateCheckResult as? UpdateCheckResult.UpdateAvailable)?.release
+    if (availableRelease != null && !state.updateBannerDismissed) {
+        UpdateAvailableDialog(
+            release = availableRelease,
+            onDismiss = onDismissUpdateNotice,
+            onOpenDownload = { url -> openExternalUrl(context, url) }
+        )
+    }
+
+    if (state.showFinishDisclaimerDialog) {
+        FinishDisclaimerDialog(
+            state = state,
+            onDismiss = onDismissFinishDisclaimer
+        )
+    }
+
+    if (showAddPlayerDialog) {
+        AddPlayerDialog(
+            onDismiss = { showAddPlayerDialog = false },
+            onAddPlayer = onAddPlayer
+        )
+    }
+
+    if (showScoreboardSheet) {
+        ScoreboardModalSheet(
+            state = state,
+            onDismiss = { showScoreboardSheet = false },
+            onRemovePlayer = onRemovePlayer,
+            onResetScores = onResetScores,
+            onSetHaptics = onSetHaptics,
+            onOpenTermsAndConsent = onOpenConsentGate,
+            onSaveGithubRepo = onSaveGithubRepo,
+            onCheckUpdates = onCheckUpdates,
+            onOpenReleaseUrl = { url -> openExternalUrl(context, url) }
+        )
+    }
+
+    when (state.stage) {
+        GameStage.AGE_CONSENT_GATE -> Unit
+        GameStage.HOW_TO_PLAY -> {
+            if (state.players.isNotEmpty()) {
+                BackHandler(onBack = onContinueFromHowToPlay)
+            }
+        }
+        GameStage.DICE_ORDER -> {
+            BackHandler(onBack = onOpenHowToPlay)
+        }
+        GameStage.PICK_CARD -> BackHandler(onBack = onOpenDiceLobby)
+        // Una vez elegida la carta, el jugador no puede volver atrás a ver el resto de cartas
+        GameStage.REVEAL_CARD -> BackHandler(enabled = true) { }
+        GameStage.GAME_FINISHED -> BackHandler(onBack = onPlayAgain)
+    }
+
+    val sensualNightBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF280814),
+                NightObsidian,
+                Color(0xFF1A050D)
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(sensualNightBrush),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 640.dp)
+        ) {
+            TopUtilityBar(
+                stage = state.stage,
+                totalShots = state.players.sumOf { it.shotsTaken },
+                onLeftAction = {
+                    when (state.stage) {
+                        GameStage.AGE_CONSENT_GATE -> Unit
+                        GameStage.HOW_TO_PLAY -> onContinueFromHowToPlay()
+                        GameStage.DICE_ORDER -> onOpenHowToPlay()
+                        GameStage.PICK_CARD -> onOpenDiceLobby()
+                        GameStage.REVEAL_CARD -> Unit
+                        GameStage.GAME_FINISHED -> onPlayAgain()
+                    }
+                },
+                onOpenScoreboard = { showScoreboardSheet = true }
+            )
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (state.stage) {
+                    GameStage.AGE_CONSENT_GATE -> {
+                        item {
+                            AgeConsentGateSection(
+                                state = state,
+                                onSetAge18Confirmed = onSetAge18Confirmed,
+                                onSetTermsAccepted = onSetTermsAccepted,
+                                onSetMutualConsentConfirmed = onSetMutualConsentConfirmed,
+                                onAcceptAllClauses = onAcceptAllClauses,
+                                onEnterGame = {
+                                    if (state.preferences.hapticsEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    onEnterGameAfterConsent()
+                                }
+                            )
+                        }
+                    }
+
+                    GameStage.HOW_TO_PLAY -> {
+                        item {
+                            HowToPlaySection(
+                                hasPlayersInRoom = state.players.isNotEmpty(),
+                                onContinueToDice = {
+                                    if (state.preferences.hapticsEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    onContinueFromHowToPlay()
+                                }
+                            )
+                        }
+                    }
+
+                    GameStage.DICE_ORDER -> {
+                        item {
+                            ChullaVidaBoxHeader()
+                        }
+
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "1. Jugadores y números con dados",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = PearlText
+                                )
+                                Text(
+                                    text = "Reconocemos el género del nombre para adaptar las cartas. Tiren los dados para decidir el número de cada jugador (#1, #2, #3...) y su turno.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DustyRoseText
+                                )
+                            }
+                        }
+
+                        item {
+                            InlineAddPlayerCard(
+                                onAddPlayer = onAddPlayer
+                            )
+                        }
+
+                        if (state.players.isNotEmpty()) {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            if (state.preferences.hapticsEnabled) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
+                                            onRollAllDice()
+                                        },
+                                        enabled = !state.isRollingDice,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(52.dp)
+                                            .testTag("roll_all_dice_button"),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = QuitoGold,
+                                            contentColor = InkBlack
+                                        )
+                                    ) {
+                                        Icon(Icons.Rounded.Casino, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (state.allPlayersRolledDice) "Re-tirar todos" else "Tirar dados por todos",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            AnimatedVisibility(visible = state.statusBanner != null) {
+                                StatusPillBanner(message = state.statusBanner.orEmpty())
+                            }
+                        }
+
+                        if (state.players.isEmpty()) {
+                            item {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = VelvetWineSurface,
+                                    border = BorderStroke(1.dp, VelvetBorder)
+                                ) {
+                                    Text(
+                                        text = "Aún no hay jugadores en la mesa. Escribe un nombre arriba y toca 'Agregar' para empezar.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = DustyRoseText,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(18.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            itemsIndexed(state.players, key = { _, p -> p.id }) { index, player ->
+                                val isThisRolling = state.isRollingDice &&
+                                    (state.rollingPlayerId == null || state.rollingPlayerId == player.id)
+                                val assignedNumber = player.turnOrder ?: (index + 1)
+
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("dice_player_row_${player.id}"),
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = VelvetWineSurface,
+                                    shadowElevation = 3.dp,
+                                    border = BorderStroke(
+                                        width = if (assignedNumber == 1 && player.diceTotal != null) 2.dp else 1.dp,
+                                        color = if (assignedNumber == 1 && player.diceTotal != null) QuitoGold else VelvetBorder
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = if (assignedNumber == 1 && player.diceTotal != null) QuitoGold else RoseContainerDark
+                                                ) {
+                                                    Text(
+                                                        text = "Jugador #$assignedNumber",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (assignedNumber == 1 && player.diceTotal != null) InkBlack else PearlText,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    )
+                                                }
+                                                Text(text = player.avatarEmoji, fontSize = 18.sp)
+                                                Text(
+                                                    text = player.name,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = PearlText
+                                                )
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = player.diceTotal?.let { "Dados: $it" } ?: "Falta tirar",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = DustyRoseText
+                                                )
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .clickable {
+                                                            val nextGender = when (player.gender) {
+                                                                PlayerGender.FEMENINO -> PlayerGender.MASCULINO
+                                                                PlayerGender.MASCULINO -> PlayerGender.NEUTRO
+                                                                PlayerGender.NEUTRO -> PlayerGender.FEMENINO
+                                                            }
+                                                            onUpdatePlayerGender(player.id, nextGender)
+                                                        },
+                                                    shape = RoundedCornerShape(50),
+                                                    color = VelvetBurgundy,
+                                                    border = BorderStroke(1.dp, VelvetBorder)
+                                                ) {
+                                                    Text(
+                                                        text = "${player.gender.badge} ${player.gender.label}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = RoseGlow,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            DieFace(
+                                                value = player.die1,
+                                                isRolling = isThisRolling,
+                                                size = 36.dp,
+                                                accentColor = ProfeciaBlue
+                                            )
+                                            DieFace(
+                                                value = player.die2,
+                                                isRolling = isThisRolling,
+                                                size = 36.dp,
+                                                accentColor = CrimsonPrimary
+                                            )
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    if (state.preferences.hapticsEnabled) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    onRollPlayerDice(player.id)
+                                                },
+                                                enabled = !state.isRollingDice,
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("roll_player_${player.id}")
+                                            ) {
+                                                Text(if (player.diceTotal == null) "Tirar" else "Re-tirar")
+                                            }
+                                            IconButton(
+                                                onClick = { onRemovePlayer(player.id) },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = "Quitar jugador",
+                                                    tint = DustyRoseText,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            TargetWinnerScoreCard(
+                                selectedScore = state.targetWinnerScore,
+                                onSelectScore = onSetTargetWinnerScore
+                            )
+                        }
+
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        if (state.preferences.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        onStartCardGame()
+                                    },
+                                    enabled = state.players.isNotEmpty() && !state.isRollingDice,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .testTag("confirm_dice_order_button"),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CrimsonPrimary,
+                                        contentColor = Color.White,
+                                        disabledContainerColor = VelvetWineSurface,
+                                        disabledContentColor = DustyRoseText.copy(alpha = 0.5f)
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = when {
+                                            state.players.isEmpty() -> "Agrega jugadores para empezar"
+                                            state.allPlayersRolledDice -> "¡Empezar con las Cartas!"
+                                            else -> "Sortear números y Empezar"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+
+                                if (state.players.any { it.diceTotal != null }) {
+                                    TextButton(
+                                        onClick = onClearDiceRolls,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                    ) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = RoseGlow)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Reiniciar dados", color = RoseGlow)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    GameStage.PICK_CARD -> {
+                        item {
+                            ActivePlayerBanner(
+                                player = state.activePlayer,
+                                totalPlayers = state.players.size,
+                                targetWinnerScore = state.targetWinnerScore,
+                                showSkipButton = true,
+                                onNextPlayer = onNextPlayer
+                            )
+                        }
+
+                        item {
+                            AnimatedVisibility(visible = state.statusBanner != null) {
+                                StatusPillBanner(message = state.statusBanner.orEmpty())
+                            }
+                        }
+
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Escoge tu carta, ${state.activePlayer.name}",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = PearlText
+                                )
+                                Text(
+                                    text = "Una vez que elijas una carta no podrás volver atrás a ver otra. ¡Tú decides la intensidad!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DustyRoseText
+                                )
+                            }
+                        }
+
+                        item {
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val sideBySide = maxWidth >= 310.dp
+                                if (sideBySide) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ChallengeIntensity.entries.forEachIndexed { index, intensity ->
+                                            val tilt = when (index) {
+                                                0 -> -2.2f
+                                                2 -> 2.2f
+                                                else -> 0f
+                                            }
+                                            DeckPickerCard(
+                                                intensity = intensity,
+                                                targetWinnerScore = state.targetWinnerScore,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(246.dp)
+                                                    .graphicsLayer { rotationZ = tilt },
+                                                onClick = {
+                                                    if (state.preferences.hapticsEnabled) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    }
+                                                    onDrawCard(intensity)
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        ChallengeIntensity.entries.forEach { intensity ->
+                                            DeckPickerCard(
+                                                intensity = intensity,
+                                                targetWinnerScore = state.targetWinnerScore,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(198.dp),
+                                                onClick = {
+                                                    if (state.preferences.hapticsEnabled) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    }
+                                                    onDrawCard(intensity)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            DeckLegendCard(targetWinnerScore = state.targetWinnerScore)
+                        }
+
+                        item {
+                            OutlinedButton(
+                                onClick = onFinishGameNow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("finish_game_button"),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.2.dp, QuitoGold.copy(alpha = 0.65f))
+                            ) {
+                                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = QuitoGold, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Terminar partida", color = PearlText)
+                            }
+                        }
+                    }
+
+                    GameStage.REVEAL_CARD -> {
+                        item {
+                            ActivePlayerBanner(
+                                player = state.activePlayer,
+                                totalPlayers = state.players.size,
+                                targetWinnerScore = state.targetWinnerScore,
+                                showSkipButton = false,
+                                onNextPlayer = onNextPlayer
+                            )
+                        }
+
+                        item {
+                            val card = state.currentCard
+                            if (card != null) {
+                                RevealedCardSection(
+                                    card = card,
+                                    state = state,
+                                    onRollChallengePartnerDice = {
+                                        if (state.preferences.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        onRollChallengePartnerDice()
+                                    },
+                                    onSelectPartner = onSelectPartner,
+                                    onCompleteCardSuccess = {
+                                        if (state.preferences.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        onCompleteCardSuccess()
+                                    },
+                                    onDeclineAndDrinkShots = {
+                                        if (state.preferences.hapticsEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        onDeclineAndDrinkShots()
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    GameStage.GAME_FINISHED -> {
+                        item {
+                            GameFinishedSection(
+                                state = state,
+                                onPlayAgain = onPlayAgain
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InlineAddPlayerCard(
+    onAddPlayer: (String, String, PlayerGender?) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var selectedEmoji by remember { mutableStateOf(QuitoContentCatalog.suggestedAvatars.first()) }
+    var manualGender by remember { mutableStateOf<PlayerGender?>(null) }
+    val resolvedGender = manualGender ?: NameGenderDetector.detect(name)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = VelvetWineSurface,
+        border = BorderStroke(1.dp, VelvetBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        manualGender = null
+                    },
+                    label = { Text("Nombre del jugador") },
+                    placeholder = { Text("Ej: Camila, Mateo...") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("inline_player_name_input")
+                )
+
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            onAddPlayer(name, selectedEmoji, resolvedGender)
+                            name = ""
+                            manualGender = null
+                        }
+                    },
+                    enabled = name.isNotBlank(),
+                    modifier = Modifier
+                        .height(54.dp)
+                        .testTag("inline_add_player_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CrimsonPrimary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.Rounded.PersonAdd, contentDescription = "Agregar jugador", modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Agregar")
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Género:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+                PlayerGender.entries.forEach { gender ->
+                    val selected = resolvedGender == gender
+                    FilterChip(
+                        selected = selected,
+                        onClick = { manualGender = gender },
+                        label = { Text("${gender.badge} ${gender.label}", fontSize = 12.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = VelvetBurgundy,
+                            labelColor = PearlText,
+                            selectedContainerColor = RoseContainerDark,
+                            selectedLabelColor = PearlText
+                        ),
+                        modifier = Modifier.testTag("gender_chip_${gender.name.lowercase()}")
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuitoContentCatalog.suggestedAvatars.forEach { emoji ->
+                    val isSelected = emoji == selectedEmoji
+                    Surface(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { selectedEmoji = emoji },
+                        shape = CircleShape,
+                        color = if (isSelected) RoseContainerDark else VelvetBurgundy,
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) CrimsonPrimary else VelvetBorder
+                        )
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(text = emoji, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RevealedCardSection(
+    card: QuitoChallenge,
+    state: ChullaVidaUiState,
+    onRollChallengePartnerDice: () -> Unit,
+    onSelectPartner: (String) -> Unit,
+    onCompleteCardSuccess: () -> Unit,
+    onDeclineAndDrinkShots: () -> Unit
+) {
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        AnimatedContent(
+            targetState = card,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f)) togetherWith fadeOut(tween(150))
+            },
+            label = "revealed_profecia_card"
+        ) { current ->
+            val shotWord = if (current.shotsPenalty == 1) "shot" else "shots"
+            val resolvedPrompt = current.promptFor(state.activePlayer.gender)
+            val earnedPoints = ChallengePointsCalculator.pointsFor(
+                intensity = current.intensity,
+                type = current.type,
+                targetWinnerScore = state.targetWinnerScore
+            )
+
+            Column(
+                modifier = Modifier.widthIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ProfeciaCardShell(
+                    intensity = current.intensity,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("revealed_challenge_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = current.type.label,
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.6.sp
+                            )
+                            if (current.isAdult18) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = QuitoGold
+                                ) {
+                                    Text(
+                                        text = "+18",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = InkBlack,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        ProfeciaDeckEmblem(
+                            intensity = current.intensity,
+                            modifier = Modifier.size(92.dp)
+                        )
+
+                        Text(
+                            text = resolvedPrompt,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.White,
+                            shadowElevation = 2.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalBar,
+                                    contentDescription = null,
+                                    tint = ProfeciaRed,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Reto o ${current.shotsPenalty} $shotWord",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = InkBlack,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (current.requiresDiceRollPartner) {
+                    ChallengeDicePartnerCard(
+                        state = state,
+                        onRollDice = onRollChallengePartnerDice
+                    )
+                } else if (current.intensity == ChallengeIntensity.PICANTE_18 &&
+                    current.requiresPartnerSelection &&
+                    state.otherPlayers.isNotEmpty()
+                ) {
+                    PartnerSelectionCard(
+                        otherPlayers = state.otherPlayers,
+                        selectedPartnerId = state.selectedPartnerId,
+                        onSelectPartner = onSelectPartner
+                    )
+                }
+
+                if (state.needsChallengeDiceRoll && state.challengeDicePartner == null) {
+                    Text(
+                        text = "Tira los dados arriba para saber con qué jugador te toca cumplir este reto.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RoseGlow,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Button(
+                    onClick = onCompleteCardSuccess,
+                    enabled = state.canConfirmCardCompletion,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("complete_card_button"),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ExitoVerde,
+                        contentColor = Color.White,
+                        disabledContainerColor = VelvetWineSurface,
+                        disabledContentColor = DustyRoseText.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "¡Cumplido! (+$earnedPoints pts)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onDeclineAndDrinkShots,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("decline_shots_button"),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(2.dp, CrimsonPrimary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = RoseContainerDark,
+                        contentColor = PearlText
+                    )
+                ) {
+                    Icon(Icons.Rounded.LocalBar, contentDescription = null, tint = RoseGlow)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Tomo ${current.shotsPenalty} $shotWord",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = DustyRoseText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Carta fijada: cumple el reto o toma los shots para avanzar.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DustyRoseText
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChallengeDicePartnerCard(
+    state: ChullaVidaUiState,
+    onRollDice: () -> Unit
+) {
+    val partner = state.challengeDicePartner
+    val partnerNumber = partner?.let { p ->
+        p.turnOrder ?: (state.players.indexOfFirst { it.id == p.id } + 1)
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("challenge_dice_partner_card"),
+        shape = RoundedCornerShape(18.dp),
+        color = VelvetWineSurface,
+        border = BorderStroke(
+            width = 1.4.dp,
+            color = if (partner != null) QuitoGold else CrimsonPrimary.copy(alpha = 0.7f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Casino,
+                    contentDescription = null,
+                    tint = QuitoGold,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Dados del Reto",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PearlText,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (state.otherPlayers.isEmpty()) {
+                Text(
+                    text = "Se necesitan al menos 2 jugadores en la mesa para sortear pareja con los dados.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText,
+                    textAlign = TextAlign.Center
+                )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DieFace(
+                        value = state.challengeDiceDie1,
+                        isRolling = state.isRollingChallengeDice,
+                        size = 46.dp,
+                        accentColor = QuitoGold
+                    )
+                    if (state.players.size > 6 || state.challengeDiceDie2 != null) {
+                        DieFace(
+                            value = state.challengeDiceDie2,
+                            isRolling = state.isRollingChallengeDice,
+                            size = 46.dp,
+                            accentColor = CrimsonPrimary
+                        )
+                    }
+                }
+
+                if (partner != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = RoseContainerDark,
+                        border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.75f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Salió el Jugador #$partnerNumber",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = QuitoGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Cumples este reto solo con ${partner.avatarEmoji} ${partner.name}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PearlText,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = onRollDice,
+                        enabled = !state.isRollingChallengeDice,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("roll_challenge_dice_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = QuitoGold,
+                            contentColor = InkBlack
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Casino, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (state.isRollingChallengeDice) "Tirando dados..." else "Tirar dados para elegir jugador",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopUtilityBar(
+    stage: GameStage,
+    totalShots: Int,
+    onLeftAction: () -> Unit,
+    onOpenScoreboard: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        when (stage) {
+            GameStage.AGE_CONSENT_GATE -> {
+                Spacer(modifier = Modifier.width(84.dp))
+            }
+            GameStage.REVEAL_CARD -> {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = RoseContainerDark,
+                    border = BorderStroke(1.dp, CrimsonPrimary.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Carta bloqueada",
+                            tint = RoseGlow,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Fijada",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PearlText
+                        )
+                    }
+                }
+            }
+            else -> {
+                Surface(
+                    onClick = onLeftAction,
+                    shape = RoundedCornerShape(50),
+                    color = VelvetWineSurface,
+                    border = BorderStroke(1.dp, VelvetBorder),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("top_left_action_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val (icon, label, desc) = when (stage) {
+                            GameStage.HOW_TO_PLAY -> Triple(Icons.Rounded.Casino, "Jugar", "Ir a los dados")
+                            GameStage.DICE_ORDER -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, "Guía", "Ver explicación del juego")
+                            GameStage.PICK_CARD -> Triple(Icons.Rounded.Casino, "Dados", "Volver a dados y jugadores")
+                            GameStage.GAME_FINISHED -> Triple(Icons.Rounded.Refresh, "Nueva", "Empezar nueva partida")
+                            GameStage.AGE_CONSENT_GATE, GameStage.REVEAL_CARD -> Triple(Icons.Rounded.Lock, "", "")
+                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = desc,
+                            tint = RoseGlow,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PearlText
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "CHULLA VIDA",
+            style = MaterialTheme.typography.titleLarge,
+            color = PearlText,
+            fontWeight = FontWeight.Bold
+        )
+
+        Surface(
+            onClick = onOpenScoreboard,
+            shape = RoundedCornerShape(50),
+            color = VelvetWineSurface,
+            border = BorderStroke(1.dp, VelvetBorder),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("open_scoreboard_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = "Marcador y shots",
+                    tint = QuitoGold,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "🥃 $totalShots",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PearlText
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivePlayerBanner(
+    player: Player,
+    totalPlayers: Int,
+    targetWinnerScore: Int,
+    showSkipButton: Boolean,
+    onNextPlayer: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("active_player_banner"),
+        shape = RoundedCornerShape(20.dp),
+        color = VelvetWineSurface,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.5.dp, CrimsonPrimary.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = player.avatarEmoji, fontSize = 26.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                val orderLabel = player.turnOrder?.let { "Jugador #$it de $totalPlayers" } ?: "Turno actual"
+                Text(
+                    text = "$orderLabel • ${player.gender.badge} ${player.gender.label}".uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RoseGlow,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = player.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PearlText
+                )
+                Text(
+                    text = "🎲 ${player.diceTotal ?: "--"} • ${player.score}/$targetWinnerScore pts • 🥃 ${player.shotsTaken} shots",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+            }
+            if (showSkipButton) {
+                FilledTonalButton(
+                    onClick = onNextPlayer,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("skip_turn_button")
+                ) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Siguiente turno", modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Pasar")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPillBanner(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = RoseContainerDark,
+        border = BorderStroke(1.dp, RoseGlow.copy(alpha = 0.65f))
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelLarge,
+            color = PearlText,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
+private fun DeckPickerCard(
+    intensity: ChallengeIntensity,
+    targetWinnerScore: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val headerLabel = when (intensity) {
+        ChallengeIntensity.SUAVE -> "SUAVE"
+        ChallengeIntensity.INTERMEDIO -> "ADULTO"
+        ChallengeIntensity.PICANTE_18 -> "+18"
+    }
+    val (questionPts, darePts) = ChallengePointsCalculator.pointsRangeForDeck(
+        intensity = intensity,
+        targetWinnerScore = targetWinnerScore
+    )
+
+    ProfeciaCardShell(
+        intensity = intensity,
+        modifier = modifier.testTag("deck_card_${intensity.name.lowercase()}"),
+        onClick = onClick
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = headerLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                textAlign = TextAlign.Center
+            )
+
+            ProfeciaDeckEmblem(
+                intensity = intensity,
+                modifier = Modifier.size(60.dp)
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White
+                ) {
+                    Text(
+                        text = intensity.shotTag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkBlack,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = InkBlack.copy(alpha = 0.45f)
+                ) {
+                    Text(
+                        text = "+$questionPts-$darePts pts",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = QuitoGold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = intensity.deckName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.92f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeckLegendCard(targetWinnerScore: Int) {
+    val (suaveQ, suaveR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.SUAVE, targetWinnerScore)
+    val (interQ, interR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.INTERMEDIO, targetWinnerScore)
+    val (picQ, picR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.PICANTE_18, targetWinnerScore)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = VelvetWineSurface,
+        border = BorderStroke(1.dp, VelvetBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Reglas: Reto o Shot",
+                style = MaterialTheme.typography.titleMedium,
+                color = PearlText
+            )
+            LegendRow(
+                dotColor = ProfeciaBlue,
+                title = "Azul (Suave)",
+                detail = "Preguntas y retos ligeros • +$suaveQ-$suaveR pts • Si no: 1 shot"
+            )
+            LegendRow(
+                dotColor = ProfeciaGreen,
+                title = "Verde (Intermedio)",
+                detail = "Temas adultos y confesiones • +$interQ-$interR pts • Si no: 2 shots"
+            )
+            LegendRow(
+                dotColor = ProfeciaRed,
+                title = "Rojo (Picante +18)",
+                detail = "Retos intensos +18 • +$picQ-$picR pts • Si no: 3 a 4 shots"
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendRow(
+    dotColor: Color,
+    title: String,
+    detail: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(12.dp),
+            shape = RoundedCornerShape(50),
+            color = dotColor
+        ) {}
+        Column {
+            Text(text = title, style = MaterialTheme.typography.labelLarge, color = PearlText)
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DustyRoseText
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PartnerSelectionCard(
+    otherPlayers: List<Player>,
+    selectedPartnerId: String?,
+    onSelectPartner: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("partner_picker_section"),
+        shape = RoundedCornerShape(18.dp),
+        color = VelvetWineSurface,
+        border = BorderStroke(
+            width = 1.2.dp,
+            color = if (selectedPartnerId != null) CrimsonPrimary else VelvetBorder
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Group,
+                    contentDescription = null,
+                    tint = RoseGlow,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Escoge a alguien del grupo (opcional)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PearlText
+                )
+            }
+            Text(
+                text = "Marca aquí con quién harás el reto o a quién se lo mostrarás en privado.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DustyRoseText
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                otherPlayers.forEach { partner ->
+                    val selected = partner.id == selectedPartnerId
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectPartner(partner.id) },
+                        label = {
+                            Text(
+                                text = "${partner.avatarEmoji} ${partner.name}",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Elegido",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = VelvetBurgundy,
+                            labelColor = PearlText,
+                            selectedContainerColor = RoseContainerDark,
+                            selectedLabelColor = PearlText,
+                            selectedLeadingIconColor = RoseGlow
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("partner_chip_${partner.id}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TargetWinnerScoreCard(
+    selectedScore: Int,
+    onSelectScore: (Int) -> Unit
+) {
+    val options = listOf(60, 100, 150, 180)
+    val (suaveQ, suaveR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.SUAVE, selectedScore)
+    val (interQ, interR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.INTERMEDIO, selectedScore)
+    val (picQ, picR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.PICANTE_18, selectedScore)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = VelvetWineSurface,
+        border = BorderStroke(1.dp, VelvetBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = QuitoGold,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Meta para ganar la partida",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PearlText
+                )
+            }
+            Text(
+                text = "Ajustamos los puntos de cada carta según tu meta para que la partida tenga buen ritmo (~5 a 11 turnos por jugador).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DustyRoseText
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                options.forEach { goal ->
+                    val selected = goal == selectedScore
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectScore(goal) },
+                        label = {
+                            Text(
+                                text = "$goal pts",
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = VelvetBurgundy,
+                            labelColor = PearlText,
+                            selectedContainerColor = RoseContainerDark,
+                            selectedLabelColor = QuitoGold
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("target_score_chip_$goal")
+                    )
+                }
+            }
+            Text(
+                text = "Puntos por carta: Azul +$suaveQ-$suaveR · Verde +$interQ-$interR · Roja +$picQ-$picR pts",
+                style = MaterialTheme.typography.labelMedium,
+                color = QuitoGold
+            )
+        }
+    }
+}

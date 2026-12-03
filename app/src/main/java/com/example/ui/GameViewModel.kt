@@ -1,0 +1,803 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.data.GitHubRepoSlugParser
+import com.example.data.GitHubUpdateChecker
+import com.example.data.PreferencesRepository
+import com.example.data.QuitoContentCatalog
+import com.example.data.UpdateCheckResult
+import com.example.data.model.ChallengeIntensity
+import com.example.data.model.ChallengePointsCalculator
+import com.example.data.model.ChallengeTargetGender
+import com.example.data.model.ConsentAgreement
+import com.example.data.model.GamePreferences
+import com.example.data.model.NameGenderDetector
+import com.example.data.model.Player
+import com.example.data.model.PlayerGender
+import com.example.data.model.QuitoChallenge
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.random.Random
+
+enum class GameStage {
+    AGE_CONSENT_GATE,
+    HOW_TO_PLAY,
+    DICE_ORDER,
+    PICK_CARD,
+    REVEAL_CARD,
+    GAME_FINISHED
+}
+
+data class ChullaVidaUiState(
+    val stage: GameStage = GameStage.AGE_CONSENT_GATE,
+    val consentAgreement: ConsentAgreement = ConsentAgreement(),
+    val hasEnteredSession: Boolean = false,
+    val players: List<Player> = emptyList(),
+    val activePlayerIndex: Int = 0,
+    val targetWinnerScore: Int = 100,
+    val winnerPlayerId: String? = null,
+    val showFinishDisclaimerDialog: Boolean = false,
+    val isRollingDice: Boolean = false,
+    val rollingPlayerId: String? = null,
+    val currentCard: QuitoChallenge? = null,
+    val selectedPartnerId: String? = null,
+    val challengeDiceDie1: Int? = null,
+    val challengeDiceDie2: Int? = null,
+    val challengeDicePartnerId: String? = null,
+    val isRollingChallengeDice: Boolean = false,
+    val statusBanner: String? = null,
+    val preferences: GamePreferences = GamePreferences(),
+    val isCheckingUpdates: Boolean = false,
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.NotConfigured,
+    val updateBannerDismissed: Boolean = false
+) {
+    val activePlayer: Player
+        get() = players.getOrElse(activePlayerIndex) {
+            players.firstOrNull() ?: Player("p0", "Jugador", "🔥")
+        }
+
+    val otherPlayers: List<Player>
+        get() = players.filter { it.id != activePlayer.id }
+
+    val selectedPartner: Player?
+        get() = otherPlayers.firstOrNull { it.id == selectedPartnerId }
+
+    val challengeDicePartner: Player?
+        get() = otherPlayers.firstOrNull { it.id == challengeDicePartnerId }
+
+    val winnerPlayer: Player?
+        get() = players.firstOrNull { it.id == winnerPlayerId }
+            ?: players.maxByOrNull { it.score }
+
+    val needsChallengeDiceRoll: Boolean
+        get() = currentCard?.requiresDiceRollPartner == true && otherPlayers.isNotEmpty()
+
+    val canConfirmCardCompletion: Boolean
+        get() = !needsChallengeDiceRoll || challengeDicePartner != null
+
+    val allPlayersRolledDice: Boolean
+        get() = players.isNotEmpty() && players.all { it.diceTotal != null }
+
+    val canEnterGame: Boolean
+        get() = consentAgreement.isComplete
+}
+
+class GameViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val preferencesRepository = PreferencesRepository(application.applicationContext)
+    private val updateChecker = GitHubUpdateChecker()
+
+    private val _uiState = MutableStateFlow(ChullaVidaUiState())
+    val uiState: StateFlow<ChullaVidaUiState> = _uiState.asStateFlow()
+
+    private var diceRollJob: Job? = null
+    private var challengeDiceRollJob: Job? = null
+    private val usedCardIds = mutableSetOf<String>()
+    private var userManuallyOpenedConsent = false
+    private var hasAutoCheckedUpdates = false
+
+    init {
+        viewModelScope.launch {
+            preferencesRepository.preferencesFlow.collect { prefs ->
+                _uiState.update { state ->
+                    val shouldSkipConsent = prefs.hasAcceptedFirstLaunchConsent &&
+                        !userManuallyOpenedConsent &&
+                        state.stage == GameStage.AGE_CONSENT_GATE
+                    val resolvedStage = if (shouldSkipConsent) {
+                        if (prefs.hasSeenFirstLaunchGuide) GameStage.DICE_ORDER else GameStage.HOW_TO_PLAY
+                    } else {
+                        state.stage
+                    }
+                    state.copy(
+                        preferences = prefs,
+                        stage = resolvedStage,
+                        hasEnteredSession = if (shouldSkipConsent) true else state.hasEnteredSession,
+                        consentAgreement = if (shouldSkipConsent) {
+                            ConsentAgreement(
+                                allPlayersOver18 = true,
+                                termsAccepted = true,
+                                mutualConsentConfirmed = true
+                            )
+                        } else state.consentAgreement
+                    )
+                }
+                if (!hasAutoCheckedUpdates && prefs.githubRepoSlug.isNotBlank()) {
+                    hasAutoCheckedUpdates = true
+                    checkForAppUpdates(prefs.githubRepoSlug)
+                }
+            }
+        }
+    }
+
+    // ---- +18 AGE, TERMS & MUTUAL CONSENT (FIRST LAUNCH) ----
+
+    fun setAge18Confirmed(confirmed: Boolean) {
+        _uiState.update { state ->
+            state.copy(consentAgreement = state.consentAgreement.copy(allPlayersOver18 = confirmed))
+        }
+    }
+
+    fun setTermsAccepted(accepted: Boolean) {
+        _uiState.update { state ->
+            state.copy(consentAgreement = state.consentAgreement.copy(termsAccepted = accepted))
+        }
+    }
+
+    fun setMutualConsentConfirmed(confirmed: Boolean) {
+        _uiState.update { state ->
+            state.copy(consentAgreement = state.consentAgreement.copy(mutualConsentConfirmed = confirmed))
+        }
+    }
+
+    fun acceptAllConsentClauses() {
+        _uiState.update { state ->
+            state.copy(
+                consentAgreement = ConsentAgreement(
+                    allPlayersOver18 = true,
+                    termsAccepted = true,
+                    mutualConsentConfirmed = true
+                )
+            )
+        }
+    }
+
+    fun enterGameAfterConsent() {
+        val current = _uiState.value
+        if (!current.canEnterGame) return
+        userManuallyOpenedConsent = false
+        val nextStage = when {
+            current.hasEnteredSession && current.players.isNotEmpty() -> GameStage.DICE_ORDER
+            current.preferences.hasSeenFirstLaunchGuide -> GameStage.DICE_ORDER
+            else -> GameStage.HOW_TO_PLAY
+        }
+        _uiState.update {
+            it.copy(
+                stage = nextStage,
+                hasEnteredSession = true,
+                statusBanner = null
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.markFirstLaunchConsentAccepted()
+        }
+    }
+
+    fun continueFromHowToPlay() {
+        _uiState.update {
+            it.copy(
+                stage = GameStage.DICE_ORDER,
+                hasEnteredSession = true,
+                statusBanner = if (it.players.isEmpty()) {
+                    "Agrega a los jugadores y tiren los dados para definir el número de cada uno."
+                } else null
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.markFirstLaunchGuideSeen()
+        }
+    }
+
+    fun openHowToPlay() {
+        if (_uiState.value.stage == GameStage.REVEAL_CARD) return
+        diceRollJob?.cancel()
+        _uiState.update {
+            it.copy(
+                stage = GameStage.HOW_TO_PLAY,
+                isRollingDice = false,
+                rollingPlayerId = null
+            )
+        }
+    }
+
+    fun openConsentGate() {
+        if (_uiState.value.stage == GameStage.REVEAL_CARD) return
+        userManuallyOpenedConsent = true
+        diceRollJob?.cancel()
+        _uiState.update {
+            it.copy(
+                stage = GameStage.AGE_CONSENT_GATE,
+                isRollingDice = false,
+                rollingPlayerId = null
+            )
+        }
+    }
+
+    // ---- PLAYERS MANAGEMENT ----
+
+    fun addPlayer(
+        rawName: String,
+        avatarEmoji: String,
+        genderOverride: PlayerGender? = null
+    ) {
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty()) return
+        val detectedGender = genderOverride ?: NameGenderDetector.detect(trimmed)
+        val newPlayer = Player(
+            id = UUID.randomUUID().toString(),
+            name = trimmed.take(20),
+            avatarEmoji = avatarEmoji,
+            gender = detectedGender,
+            turnOrder = _uiState.value.players.size + 1
+        )
+        _uiState.update { state ->
+            state.copy(
+                players = state.players + newPlayer,
+                statusBanner = null
+            )
+        }
+    }
+
+    fun updatePlayerGender(playerId: String, gender: PlayerGender) {
+        _uiState.update { state ->
+            state.copy(
+                players = state.players.map { player ->
+                    if (player.id == playerId) player.copy(gender = gender) else player
+                }
+            )
+        }
+    }
+
+    fun removePlayer(playerId: String) {
+        if (_uiState.value.stage == GameStage.REVEAL_CARD) return
+        _uiState.update { state ->
+            val updated = state.players.filterNot { it.id == playerId }
+            val reindexed = if (updated.isNotEmpty() && updated.all { it.diceTotal != null }) {
+                sortAndAssignTurnOrder(updated)
+            } else {
+                updated.mapIndexed { index, player -> player.copy(turnOrder = index + 1) }
+            }
+            val safeIndex = if (reindexed.isEmpty()) 0 else state.activePlayerIndex.coerceIn(0, reindexed.lastIndex)
+            val safeStage = if (reindexed.isEmpty() && state.stage == GameStage.PICK_CARD) {
+                GameStage.DICE_ORDER
+            } else {
+                state.stage
+            }
+            state.copy(
+                players = reindexed,
+                activePlayerIndex = safeIndex,
+                stage = safeStage,
+                selectedPartnerId = if (state.selectedPartnerId == playerId) null else state.selectedPartnerId,
+                challengeDicePartnerId = if (state.challengeDicePartnerId == playerId) null else state.challengeDicePartnerId
+            )
+        }
+    }
+
+    fun advanceTurn() {
+        if (_uiState.value.stage == GameStage.REVEAL_CARD) return
+        _uiState.update { state ->
+            if (state.players.isEmpty()) return@update state
+            val nextIndex = (state.activePlayerIndex + 1) % state.players.size
+            state.copy(
+                activePlayerIndex = nextIndex,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null
+            )
+        }
+    }
+
+    fun resetScoresAndShots() {
+        _uiState.update { state ->
+            state.copy(
+                players = state.players.map {
+                    it.copy(
+                        score = 0,
+                        shotsTaken = 0,
+                        completedRetos = 0,
+                        failedRetos = 0
+                    )
+                },
+                activePlayerIndex = 0,
+                statusBanner = "Marcador reiniciado."
+            )
+        }
+    }
+
+    // ---- DICE ROLL PLAYER NUMBER & TURN ORDER ----
+
+    fun rollDiceForPlayer(playerId: String) {
+        if (_uiState.value.isRollingDice) return
+        diceRollJob?.cancel()
+        diceRollJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRollingDice = true,
+                    rollingPlayerId = playerId,
+                    statusBanner = null
+                )
+            }
+            repeat(5) {
+                val p1 = Random.nextInt(1, 7)
+                val p2 = Random.nextInt(1, 7)
+                _uiState.update { state ->
+                    state.copy(
+                        players = state.players.map { player ->
+                            if (player.id == playerId) player.copy(die1 = p1, die2 = p2) else player
+                        }
+                    )
+                }
+                delay(70L)
+            }
+
+            val final1 = Random.nextInt(1, 7)
+            val final2 = Random.nextInt(1, 7)
+            _uiState.update { state ->
+                val updated = state.players.map { player ->
+                    if (player.id == playerId) player.copy(die1 = final1, die2 = final2) else player
+                }
+                val allRolled = updated.all { it.diceTotal != null }
+                val ordered = if (allRolled) sortAndAssignTurnOrder(updated) else updated
+                state.copy(
+                    players = ordered,
+                    activePlayerIndex = if (allRolled) 0 else state.activePlayerIndex,
+                    isRollingDice = false,
+                    rollingPlayerId = null,
+                    statusBanner = if (allRolled) {
+                        "¡Números listos! Jugador #1: ${ordered.firstOrNull()?.name.orEmpty()}."
+                    } else null
+                )
+            }
+        }
+    }
+
+    fun rollDiceForAllPlayers() {
+        val current = _uiState.value
+        if (current.isRollingDice || current.players.isEmpty()) return
+        diceRollJob?.cancel()
+        diceRollJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRollingDice = true,
+                    rollingPlayerId = null,
+                    statusBanner = null
+                )
+            }
+            repeat(6) {
+                _uiState.update { state ->
+                    state.copy(
+                        players = state.players.map { player ->
+                            player.copy(
+                                die1 = Random.nextInt(1, 7),
+                                die2 = Random.nextInt(1, 7)
+                            )
+                        }
+                    )
+                }
+                delay(75L)
+            }
+            _uiState.update { state ->
+                val rolled = state.players.map { player ->
+                    player.copy(die1 = Random.nextInt(1, 7), die2 = Random.nextInt(1, 7))
+                }
+                val ordered = sortAndAssignTurnOrder(rolled)
+                state.copy(
+                    players = ordered,
+                    activePlayerIndex = 0,
+                    isRollingDice = false,
+                    rollingPlayerId = null,
+                    statusBanner = "¡Números asignados! Empieza Jugador #1: ${ordered.firstOrNull()?.name.orEmpty()}."
+                )
+            }
+        }
+    }
+
+    private fun sortAndAssignTurnOrder(list: List<Player>): List<Player> {
+        return list.sortedWith(
+            compareByDescending<Player> { it.diceTotal ?: 0 }
+                .thenByDescending { it.die1 ?: 0 }
+                .thenBy { it.name }
+        ).mapIndexed { index, player ->
+            player.copy(turnOrder = index + 1)
+        }
+    }
+
+    fun startCardGameWithDiceOrder() {
+        val currentState = _uiState.value
+        if (!currentState.canEnterGame) {
+            openConsentGate()
+            return
+        }
+        val currentPlayers = currentState.players
+        if (currentPlayers.isEmpty()) return
+
+        val ordered = if (currentPlayers.all { it.diceTotal != null }) {
+            sortAndAssignTurnOrder(currentPlayers)
+        } else {
+            currentPlayers.map { player ->
+                player.copy(
+                    die1 = player.die1 ?: Random.nextInt(1, 7),
+                    die2 = player.die2 ?: Random.nextInt(1, 7)
+                )
+            }.let(::sortAndAssignTurnOrder)
+        }
+        _uiState.update {
+            it.copy(
+                players = ordered,
+                activePlayerIndex = 0,
+                stage = GameStage.PICK_CARD,
+                currentCard = null,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null,
+                isRollingChallengeDice = false,
+                statusBanner = null
+            )
+        }
+    }
+
+    fun openDiceLobby() {
+        if (_uiState.value.stage == GameStage.REVEAL_CARD) return
+        diceRollJob?.cancel()
+        _uiState.update {
+            it.copy(
+                stage = GameStage.DICE_ORDER,
+                isRollingDice = false,
+                rollingPlayerId = null,
+                selectedPartnerId = null,
+                statusBanner = null
+            )
+        }
+    }
+
+    fun clearDiceRolls() {
+        diceRollJob?.cancel()
+        _uiState.update { state ->
+            state.copy(
+                players = state.players.mapIndexed { index, player ->
+                    player.copy(die1 = null, die2 = null, turnOrder = index + 1)
+                },
+                activePlayerIndex = 0,
+                isRollingDice = false,
+                rollingPlayerId = null,
+                statusBanner = null
+            )
+        }
+    }
+
+    // ---- CARD PICKING (LOCKED ONCE REVEALED) & DICE PARTNER ROLL ----
+
+    fun drawCardFromDeck(intensity: ChallengeIntensity) {
+        val currentState = _uiState.value
+        if (currentState.players.isEmpty()) {
+            openDiceLobby()
+            return
+        }
+        if (currentState.stage == GameStage.REVEAL_CARD) return
+
+        val activeGender = currentState.activePlayer.gender
+        val genderCompatiblePool = QuitoContentCatalog.challenges.filter { card ->
+            card.intensity == intensity && when (activeGender) {
+                PlayerGender.FEMENINO -> card.targetGender != ChallengeTargetGender.MASCULINO
+                PlayerGender.MASCULINO -> card.targetGender != ChallengeTargetGender.FEMENINO
+                PlayerGender.NEUTRO -> card.targetGender == ChallengeTargetGender.CUALQUIERA
+            }
+        }
+        val pool = genderCompatiblePool.ifEmpty {
+            QuitoContentCatalog.challenges.filter { it.intensity == intensity }
+        }
+
+        val unused = pool.filterNot { it.id in usedCardIds }
+        val candidates = unused.ifEmpty {
+            usedCardIds.removeAll(pool.map { it.id }.toSet())
+            pool
+        }
+        val drawn = candidates.randomOrNull() ?: QuitoContentCatalog.challenges.first()
+        usedCardIds.add(drawn.id)
+
+        _uiState.update {
+            it.copy(
+                stage = GameStage.REVEAL_CARD,
+                currentCard = drawn,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null,
+                isRollingChallengeDice = false,
+                statusBanner = null
+            )
+        }
+    }
+
+    fun rollDiceForChallengePartner() {
+        val currentState = _uiState.value
+        val card = currentState.currentCard ?: return
+        val candidates = currentState.otherPlayers
+        if (!card.requiresDiceRollPartner ||
+            candidates.isEmpty() ||
+            currentState.challengeDicePartnerId != null ||
+            currentState.isRollingChallengeDice
+        ) {
+            return
+        }
+
+        challengeDiceRollJob?.cancel()
+        challengeDiceRollJob = viewModelScope.launch {
+            _uiState.update { it.copy(isRollingChallengeDice = true) }
+
+            val targetPlayer = candidates.random()
+            val targetNumber = targetPlayer.turnOrder ?: (currentState.players.indexOf(targetPlayer) + 1)
+            val useTwoDice = currentState.players.size > 6
+
+            repeat(6) {
+                _uiState.update { state ->
+                    state.copy(
+                        challengeDiceDie1 = Random.nextInt(1, 7),
+                        challengeDiceDie2 = if (useTwoDice) Random.nextInt(1, 7) else null
+                    )
+                }
+                delay(70L)
+            }
+
+            val (finalDie1, finalDie2) = splitNumberAcrossDice(targetNumber, useTwoDice)
+            _uiState.update { state ->
+                state.copy(
+                    challengeDiceDie1 = finalDie1,
+                    challengeDiceDie2 = finalDie2,
+                    challengeDicePartnerId = targetPlayer.id,
+                    isRollingChallengeDice = false
+                )
+            }
+        }
+    }
+
+    private fun splitNumberAcrossDice(targetNumber: Int, useTwoDice: Boolean): Pair<Int, Int?> {
+        if (!useTwoDice && targetNumber in 1..6) {
+            return targetNumber to null
+        }
+        if (targetNumber in 2..12) {
+            val minD1 = (targetNumber - 6).coerceAtLeast(1)
+            val maxD1 = (targetNumber - 1).coerceAtMost(6)
+            val d1 = if (minD1 <= maxD1) Random.nextInt(minD1, maxD1 + 1) else 1
+            val d2 = (targetNumber - d1).coerceIn(1, 6)
+            return d1 to d2
+        }
+        return Random.nextInt(1, 7) to Random.nextInt(1, 7)
+    }
+
+    fun selectPartner(partnerId: String) {
+        _uiState.update { state ->
+            val toggled = if (state.selectedPartnerId == partnerId) null else partnerId
+            state.copy(selectedPartnerId = toggled)
+        }
+    }
+
+    fun setTargetWinnerScore(score: Int) {
+        if (score < 30) return
+        _uiState.update { it.copy(targetWinnerScore = score) }
+    }
+
+    fun completeCardSuccess() {
+        val currentState = _uiState.value
+        val card = currentState.currentCard ?: return
+        if (currentState.players.isEmpty()) return
+        if (!currentState.canConfirmCardCompletion) return
+
+        val playerName = currentState.activePlayer.name
+        val partnerName = currentState.challengeDicePartner?.name ?: currentState.selectedPartner?.name
+        val earnedPoints = ChallengePointsCalculator.pointsFor(
+            intensity = card.intensity,
+            type = card.type,
+            targetWinnerScore = currentState.targetWinnerScore
+        )
+        _uiState.update { state ->
+            var reachedTargetPlayerId: String? = null
+            val updatedPlayers = state.players.mapIndexed { idx, p ->
+                if (idx == state.activePlayerIndex) {
+                    val newScore = p.score + earnedPoints
+                    if (newScore >= state.targetWinnerScore) {
+                        reachedTargetPlayerId = p.id
+                    }
+                    p.copy(
+                        score = newScore,
+                        completedRetos = p.completedRetos + 1
+                    )
+                } else p
+            }
+
+            if (reachedTargetPlayerId != null) {
+                state.copy(
+                    players = updatedPlayers,
+                    stage = GameStage.GAME_FINISHED,
+                    winnerPlayerId = reachedTargetPlayerId,
+                    showFinishDisclaimerDialog = true,
+                    currentCard = null,
+                    selectedPartnerId = null,
+                    challengeDiceDie1 = null,
+                    challengeDiceDie2 = null,
+                    challengeDicePartnerId = null,
+                    isRollingChallengeDice = false,
+                    statusBanner = "🏆 ¡$playerName alcanzó la meta de ${state.targetWinnerScore} pts!"
+                )
+            } else {
+                val nextIdx = (state.activePlayerIndex + 1) % updatedPlayers.size
+                val nextPlayer = updatedPlayers[nextIdx]
+                val nextOrder = nextPlayer.turnOrder ?: (nextIdx + 1)
+                val partnerNote = if (partnerName != null) " (con $partnerName)" else ""
+                state.copy(
+                    players = updatedPlayers,
+                    activePlayerIndex = nextIdx,
+                    stage = GameStage.PICK_CARD,
+                    currentCard = null,
+                    selectedPartnerId = null,
+                    challengeDiceDie1 = null,
+                    challengeDiceDie2 = null,
+                    challengeDicePartnerId = null,
+                    isRollingChallengeDice = false,
+                    statusBanner = "¡Cumplido, $playerName$partnerNote! +$earnedPoints pts. Sigue Jugador #$nextOrder (${nextPlayer.name})."
+                )
+            }
+        }
+        viewModelScope.launch { preferencesRepository.incrementRetosDone() }
+    }
+
+    fun finishGameNow() {
+        val currentState = _uiState.value
+        if (currentState.stage == GameStage.REVEAL_CARD || currentState.players.isEmpty()) return
+        val topPlayer = currentState.players.maxByOrNull { it.score }
+        _uiState.update { state ->
+            state.copy(
+                stage = GameStage.GAME_FINISHED,
+                winnerPlayerId = topPlayer?.id,
+                showFinishDisclaimerDialog = true,
+                currentCard = null,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null,
+                isRollingChallengeDice = false
+            )
+        }
+    }
+
+    fun dismissFinishDisclaimerDialog() {
+        _uiState.update { it.copy(showFinishDisclaimerDialog = false) }
+    }
+
+    fun playAgainSamePlayers() {
+        _uiState.update { state ->
+            state.copy(
+                players = state.players.map {
+                    it.copy(
+                        score = 0,
+                        shotsTaken = 0,
+                        completedRetos = 0,
+                        failedRetos = 0,
+                        die1 = null,
+                        die2 = null
+                    )
+                },
+                activePlayerIndex = 0,
+                winnerPlayerId = null,
+                showFinishDisclaimerDialog = false,
+                stage = GameStage.DICE_ORDER,
+                statusBanner = "Nueva partida lista. ¡Tiren los dados para asignar números!"
+            )
+        }
+    }
+
+    fun declineAndDrinkShots() {
+        val currentState = _uiState.value
+        val card = currentState.currentCard ?: return
+        if (currentState.players.isEmpty()) return
+
+        val shots = card.shotsPenalty
+        val playerName = currentState.activePlayer.name
+        val shotWord = if (shots == 1) "shot" else "shots"
+
+        _uiState.update { state ->
+            val updatedPlayers = state.players.mapIndexed { idx, p ->
+                if (idx == state.activePlayerIndex) {
+                    p.copy(
+                        shotsTaken = p.shotsTaken + shots,
+                        failedRetos = p.failedRetos + 1
+                    )
+                } else p
+            }
+            val nextIdx = (state.activePlayerIndex + 1) % updatedPlayers.size
+            val nextPlayer = updatedPlayers[nextIdx]
+            val nextOrder = nextPlayer.turnOrder ?: (nextIdx + 1)
+            state.copy(
+                players = updatedPlayers,
+                activePlayerIndex = nextIdx,
+                stage = GameStage.PICK_CARD,
+                currentCard = null,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null,
+                isRollingChallengeDice = false,
+                statusBanner = "🥃 $playerName toma $shots $shotWord. Turno de Jugador #$nextOrder (${nextPlayer.name})."
+            )
+        }
+        viewModelScope.launch { preferencesRepository.incrementShotsServed(shots) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setHapticsEnabled(enabled) }
+    }
+
+    fun saveGithubRepoAndCheck(rawInput: String) {
+        val normalized = GitHubRepoSlugParser.normalize(rawInput)
+        viewModelScope.launch {
+            preferencesRepository.setGithubRepoSlug(normalized)
+            if (normalized.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isCheckingUpdates = false,
+                        updateCheckResult = UpdateCheckResult.NotConfigured,
+                        updateBannerDismissed = false
+                    )
+                }
+            } else {
+                checkForAppUpdates(normalized)
+            }
+        }
+    }
+
+    fun checkForAppUpdates(repoOverride: String? = null) {
+        val slug = GitHubRepoSlugParser.normalize(repoOverride ?: _uiState.value.preferences.githubRepoSlug)
+        if (slug.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = false,
+                    updateCheckResult = UpdateCheckResult.NotConfigured
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingUpdates = true, updateBannerDismissed = false) }
+            val result = updateChecker.checkLatestRelease(
+                rawRepoSlug = slug,
+                currentVersionName = BuildConfig.VERSION_NAME
+            )
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = false,
+                    updateCheckResult = result
+                )
+            }
+        }
+    }
+
+    fun dismissUpdateNotice() {
+        _uiState.update { it.copy(updateBannerDismissed = true) }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        diceRollJob?.cancel()
+        challengeDiceRollJob?.cancel()
+    }
+}

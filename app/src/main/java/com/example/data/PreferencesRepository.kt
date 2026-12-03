@@ -1,0 +1,74 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.GamePreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.chullaDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "chulla_vida_prefs"
+)
+
+class PreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val CONSENT_ACCEPTED_FIRST_LAUNCH = booleanPreferencesKey("consent_accepted_first_launch")
+        val GUIDE_SEEN_FIRST_LAUNCH = booleanPreferencesKey("guide_seen_first_launch")
+        val GITHUB_REPO_SLUG = stringPreferencesKey("github_repo_slug")
+        val TOTAL_RETOS_DONE = intPreferencesKey("total_retos_done")
+        val TOTAL_SHOTS_SERVED = intPreferencesKey("total_shots_served")
+        val ROUNDS_PLAYED = intPreferencesKey("rounds_played")
+    }
+
+    val preferencesFlow: Flow<GamePreferences> = context.chullaDataStore.data.map { prefs ->
+        GamePreferences(
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            hasAcceptedFirstLaunchConsent = prefs[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] ?: false,
+            hasSeenFirstLaunchGuide = prefs[Keys.GUIDE_SEEN_FIRST_LAUNCH] ?: false,
+            githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG].orEmpty(),
+            totalRetosDone = prefs[Keys.TOTAL_RETOS_DONE] ?: 0,
+            totalShotsServed = prefs[Keys.TOTAL_SHOTS_SERVED] ?: 0,
+            roundsPlayed = prefs[Keys.ROUNDS_PLAYED] ?: 0
+        )
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.chullaDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun markFirstLaunchConsentAccepted() {
+        context.chullaDataStore.edit { it[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] = true }
+    }
+
+    suspend fun markFirstLaunchGuideSeen() {
+        context.chullaDataStore.edit { it[Keys.GUIDE_SEEN_FIRST_LAUNCH] = true }
+    }
+
+    suspend fun setGithubRepoSlug(slug: String) {
+        context.chullaDataStore.edit {
+            it[Keys.GITHUB_REPO_SLUG] = GitHubRepoSlugParser.normalize(slug)
+        }
+    }
+
+    suspend fun incrementRetosDone() {
+        context.chullaDataStore.edit { prefs ->
+            prefs[Keys.TOTAL_RETOS_DONE] = (prefs[Keys.TOTAL_RETOS_DONE] ?: 0) + 1
+            prefs[Keys.ROUNDS_PLAYED] = (prefs[Keys.ROUNDS_PLAYED] ?: 0) + 1
+        }
+    }
+
+    suspend fun incrementShotsServed(shots: Int) {
+        context.chullaDataStore.edit { prefs ->
+            prefs[Keys.TOTAL_SHOTS_SERVED] = (prefs[Keys.TOTAL_SHOTS_SERVED] ?: 0) + shots
+            prefs[Keys.ROUNDS_PLAYED] = (prefs[Keys.ROUNDS_PLAYED] ?: 0) + 1
+        }
+    }
+}

@@ -1,0 +1,917 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import com.example.BuildConfig
+import com.example.data.GitHubReleaseInfo
+import com.example.data.QuitoContentCatalog
+import com.example.data.UpdateCheckResult
+import com.example.data.model.ChallengeIntensity
+import com.example.data.model.NameGenderDetector
+import com.example.data.model.PlayerGender
+import com.example.data.model.QuitoRanks
+import com.example.ui.ChullaVidaUiState
+import com.example.ui.GameStage
+import com.example.ui.theme.ExitoVerde
+import com.example.ui.theme.RoseContainerDark
+import com.example.ui.theme.CrimsonPrimary
+import com.example.ui.theme.DustyRoseText
+import com.example.ui.theme.EmojiYellow
+import com.example.ui.theme.InkBlack
+import com.example.ui.theme.PearlText
+import com.example.ui.theme.ProfeciaBlue
+import com.example.ui.theme.ProfeciaBlueDark
+import com.example.ui.theme.ProfeciaGreen
+import com.example.ui.theme.ProfeciaGreenDark
+import com.example.ui.theme.ProfeciaRed
+import com.example.ui.theme.ProfeciaRedDark
+import com.example.ui.theme.QuitoGold
+import com.example.ui.theme.RoseGlow
+import com.example.ui.theme.VelvetBorder
+import com.example.ui.theme.VelvetBurgundy
+import com.example.ui.theme.VelvetWineElevated
+import com.example.ui.theme.VelvetWineSurface
+import com.example.ui.theme.WingPink
+
+@Composable
+fun ChullaVidaBoxHeader(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = VelvetBurgundy,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.5.dp, CrimsonPrimary.copy(alpha = 0.55f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(VelvetWineElevated, VelvetBurgundy)
+                    )
+                )
+                .padding(vertical = 16.dp, horizontal = 18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val cx = size.width / 2f
+                val topY = 4f
+                val burstColor = RoseGlow.copy(alpha = 0.38f)
+
+                for (i in -5..5) {
+                    val angleX = cx + i * (size.width * 0.065f)
+                    val endX = cx + i * (size.width * 0.095f)
+                    drawLine(
+                        color = burstColor,
+                        start = Offset(angleX, topY),
+                        end = Offset(endX, 16f),
+                        strokeWidth = 2.2f,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                val pad = 8f
+                val arm = 18f
+                val bracketColor = QuitoGold.copy(alpha = 0.72f)
+                drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), 2.5f)
+                drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), 2.5f)
+                drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad - arm, pad), 2.5f)
+                drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), 2.5f)
+                drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), 2.5f)
+                drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad, size.height - pad - arm), 2.5f)
+                drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - arm, size.height - pad), 2.5f)
+                drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - arm), 2.5f)
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "✦ EDICIÓN QUITO • +18 ✦",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RoseGlow,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Chulla Vida",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = PearlText
+                )
+                Text(
+                    text = "Dados, Cartas y Shots",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfeciaCardShell(
+    intensity: ChallengeIntensity,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val (bgTop, bgBottom) = when (intensity) {
+        ChallengeIntensity.SUAVE -> ProfeciaBlue to ProfeciaBlueDark
+        ChallengeIntensity.INTERMEDIO -> ProfeciaGreen to ProfeciaGreenDark
+        ChallengeIntensity.PICANTE_18 -> ProfeciaRed to ProfeciaRedDark
+    }
+
+    val clickableModifier = if (onClick != null) {
+        modifier.clickable(onClick = onClick)
+    } else {
+        modifier
+    }
+
+    Surface(
+        modifier = clickableModifier,
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.25f))
+    ) {
+        Box(
+            modifier = Modifier
+                .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val inset = 10.dp.toPx()
+                val rectW = size.width - inset * 2
+                val rectH = size.height - inset * 2
+                val borderInk = InkBlack.copy(alpha = 0.78f)
+
+                drawRoundRect(
+                    color = borderInk,
+                    topLeft = Offset(inset, inset),
+                    size = Size(rectW, rectH),
+                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                val cornerR = 14.dp.toPx()
+                drawCircle(
+                    color = borderInk,
+                    radius = 4.dp.toPx(),
+                    center = Offset(inset + cornerR * 0.45f, inset + cornerR * 0.45f),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+                drawCircle(
+                    color = borderInk,
+                    radius = 4.dp.toPx(),
+                    center = Offset(size.width - inset - cornerR * 0.45f, inset + cornerR * 0.45f),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+                drawArc(
+                    color = borderInk,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(size.width / 2f - 10.dp.toPx(), size.height - inset - 8.dp.toPx()),
+                    size = Size(20.dp.toPx(), 16.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+
+            content()
+        }
+    }
+}
+
+@Composable
+fun ProfeciaDeckEmblem(
+    intensity: ChallengeIntensity,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val stroke = Stroke(width = (w * 0.042f).coerceAtLeast(2.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        when (intensity) {
+            ChallengeIntensity.SUAVE -> {
+                val leftWing = Path().apply {
+                    moveTo(cx - w * 0.12f, cy - h * 0.04f)
+                    cubicTo(cx - w * 0.36f, cy - h * 0.28f, cx - w * 0.46f, cy - h * 0.08f, cx - w * 0.28f, cy + h * 0.05f)
+                    cubicTo(cx - w * 0.40f, cy + h * 0.14f, cx - w * 0.24f, cy + h * 0.20f, cx - w * 0.12f, cy + h * 0.10f)
+                    close()
+                }
+                val rightWing = Path().apply {
+                    moveTo(cx + w * 0.12f, cy - h * 0.04f)
+                    cubicTo(cx + w * 0.36f, cy - h * 0.28f, cx + w * 0.46f, cy - h * 0.08f, cx + w * 0.28f, cy + h * 0.05f)
+                    cubicTo(cx + w * 0.40f, cy + h * 0.14f, cx + w * 0.24f, cy + h * 0.20f, cx + w * 0.12f, cy + h * 0.10f)
+                    close()
+                }
+                drawPath(leftWing, color = Color.White)
+                drawPath(leftWing, color = InkBlack, style = stroke)
+                drawPath(rightWing, color = Color.White)
+                drawPath(rightWing, color = InkBlack, style = stroke)
+
+                val heart = Path().apply {
+                    moveTo(cx, cy + h * 0.26f)
+                    cubicTo(cx - w * 0.28f, cy + h * 0.06f, cx - w * 0.26f, cy - h * 0.22f, cx, cy - h * 0.07f)
+                    cubicTo(cx + w * 0.26f, cy - h * 0.22f, cx + w * 0.28f, cy + h * 0.06f, cx, cy + h * 0.26f)
+                    close()
+                }
+                drawPath(heart, color = WingPink)
+                drawPath(heart, color = InkBlack, style = stroke)
+            }
+
+            ChallengeIntensity.INTERMEDIO -> {
+                val r = w * 0.27f
+                drawCircle(color = EmojiYellow, radius = r, center = Offset(cx, cy))
+                drawCircle(color = InkBlack, radius = r, center = Offset(cx, cy), style = stroke)
+
+                drawArc(
+                    color = InkBlack,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r * 0.55f, cy - r * 0.36f),
+                    size = Size(r * 0.38f, r * 0.28f),
+                    style = stroke
+                )
+                drawArc(
+                    color = InkBlack,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(cx + r * 0.17f, cy - r * 0.36f),
+                    size = Size(r * 0.38f, r * 0.28f),
+                    style = stroke
+                )
+                drawArc(
+                    color = InkBlack,
+                    startAngle = 15f,
+                    sweepAngle = 150f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r * 0.50f, cy - r * 0.02f),
+                    size = Size(r * 1.0f, r * 0.62f),
+                    style = stroke
+                )
+                drawCircle(
+                    color = EmojiYellow,
+                    radius = r * 0.22f,
+                    center = Offset(cx - r * 0.48f, cy + r * 0.42f)
+                )
+                drawCircle(
+                    color = InkBlack,
+                    radius = r * 0.22f,
+                    center = Offset(cx - r * 0.48f, cy + r * 0.42f),
+                    style = stroke
+                )
+            }
+
+            ChallengeIntensity.PICANTE_18 -> {
+                val leftHorn = Path().apply {
+                    moveTo(cx - w * 0.14f, cy - h * 0.11f)
+                    quadraticTo(cx - w * 0.25f, cy - h * 0.34f, cx - w * 0.10f, cy - h * 0.36f)
+                    quadraticTo(cx - w * 0.12f, cy - h * 0.22f, cx - w * 0.05f, cy - h * 0.13f)
+                    close()
+                }
+                val rightHorn = Path().apply {
+                    moveTo(cx + w * 0.14f, cy - h * 0.11f)
+                    quadraticTo(cx + w * 0.25f, cy - h * 0.34f, cx + w * 0.10f, cy - h * 0.36f)
+                    quadraticTo(cx + w * 0.12f, cy - h * 0.22f, cx + w * 0.05f, cy - h * 0.13f)
+                    close()
+                }
+                drawPath(leftHorn, color = InkBlack)
+                drawPath(rightHorn, color = InkBlack)
+
+                val tailPath = Path().apply {
+                    moveTo(cx + w * 0.04f, cy + h * 0.22f)
+                    cubicTo(cx + w * 0.34f, cy + h * 0.28f, cx + w * 0.34f, cy + h * 0.02f, cx + w * 0.26f, cy - h * 0.04f)
+                }
+                drawPath(tailPath, color = InkBlack, style = stroke)
+
+                val heart = Path().apply {
+                    moveTo(cx, cy + h * 0.28f)
+                    cubicTo(cx - w * 0.30f, cy + h * 0.08f, cx - w * 0.28f, cy - h * 0.22f, cx, cy - h * 0.07f)
+                    cubicTo(cx + w * 0.28f, cy - h * 0.22f, cx + w * 0.30f, cy + h * 0.08f, cx, cy + h * 0.28f)
+                    close()
+                }
+                drawPath(heart, color = Color(0xFF8C0818))
+                drawPath(heart, color = InkBlack, style = stroke)
+            }
+        }
+    }
+}
+
+@Composable
+fun DieFace(
+    value: Int?,
+    isRolling: Boolean = false,
+    size: Dp = 42.dp,
+    accentColor: Color = CrimsonPrimary,
+    modifier: Modifier = Modifier
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (isRolling) 16f else 0f,
+        animationSpec = tween(durationMillis = 110),
+        label = "die_tilt"
+    )
+
+    Surface(
+        modifier = modifier
+            .size(size)
+            .rotate(rotation),
+        shape = RoundedCornerShape(11.dp),
+        color = VelvetWineElevated,
+        border = BorderStroke(
+            width = 1.8.dp,
+            color = if (value != null) accentColor else VelvetBorder
+        ),
+        shadowElevation = if (value != null) 3.dp else 0.dp
+    ) {
+        if (value == null) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = "?",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = DustyRoseText
+                )
+            }
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                val w = this.size.width
+                val h = this.size.height
+                val r = (w * 0.115f).coerceAtLeast(3f)
+
+                val tl = Offset(w * 0.2f, h * 0.2f)
+                val tr = Offset(w * 0.8f, h * 0.2f)
+                val ml = Offset(w * 0.2f, h * 0.5f)
+                val mc = Offset(w * 0.5f, h * 0.5f)
+                val mr = Offset(w * 0.8f, h * 0.5f)
+                val bl = Offset(w * 0.2f, h * 0.8f)
+                val br = Offset(w * 0.8f, h * 0.8f)
+
+                val pips = when (value) {
+                    1 -> listOf(mc)
+                    2 -> listOf(tl, br)
+                    3 -> listOf(tl, mc, br)
+                    4 -> listOf(tl, tr, bl, br)
+                    5 -> listOf(tl, tr, mc, bl, br)
+                    else -> listOf(tl, tr, ml, mr, bl, br)
+                }
+
+                pips.forEach { pos ->
+                    drawCircle(color = PearlText, radius = r, center = pos)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddPlayerDialog(
+    onDismiss: () -> Unit,
+    onAddPlayer: (name: String, emoji: String, genderOverride: PlayerGender?) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var selectedEmoji by remember { mutableStateOf(QuitoContentCatalog.suggestedAvatars.first()) }
+    var manualGender by remember { mutableStateOf<PlayerGender?>(null) }
+    val resolvedGender = manualGender ?: NameGenderDetector.detect(name)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Agregar Jugador", style = MaterialTheme.typography.headlineMedium)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = PearlText)
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        manualGender = null
+                    },
+                    label = { Text("Nombre del jugador") },
+                    placeholder = { Text("Ej: Camila, Mateo, Sofía...") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("player_name_input")
+                )
+
+                Text(
+                    text = "Género detectado (para adaptar las cartas):",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PlayerGender.entries.forEach { gender ->
+                        val selected = resolvedGender == gender
+                        FilterChip(
+                            selected = selected,
+                            onClick = { manualGender = gender },
+                            label = { Text("${gender.badge} ${gender.label}") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = VelvetWineSurface,
+                                labelColor = PearlText,
+                                selectedContainerColor = RoseContainerDark,
+                                selectedLabelColor = PearlText
+                            )
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Sugerencias rápidas:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    QuitoContentCatalog.defaultPlayerSuggestions.take(4).forEach { suggestion ->
+                        AssistChip(
+                            onClick = {
+                                name = suggestion
+                                manualGender = null
+                            },
+                            label = { Text(suggestion) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Elige un avatar:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DustyRoseText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuitoContentCatalog.suggestedAvatars.forEach { emoji ->
+                        val isSelected = emoji == selectedEmoji
+                        Surface(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable { selectedEmoji = emoji },
+                            shape = CircleShape,
+                            color = if (isSelected) CrimsonPrimary.copy(alpha = 0.28f) else VelvetWineSurface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) CrimsonPrimary else VelvetBorder
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(text = emoji, fontSize = 22.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onAddPlayer(name, selectedEmoji, resolvedGender)
+                        onDismiss()
+                    }
+                },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.testTag("confirm_add_player_button")
+            ) {
+                Text("Agregar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = DustyRoseText)
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScoreboardModalSheet(
+    state: ChullaVidaUiState,
+    onDismiss: () -> Unit,
+    onRemovePlayer: (String) -> Unit,
+    onResetScores: () -> Unit,
+    onSetHaptics: (Boolean) -> Unit,
+    onOpenTermsAndConsent: () -> Unit,
+    onSaveGithubRepo: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenReleaseUrl: (String) -> Unit
+) {
+    val sortedPlayers = remember(state.players) {
+        state.players.sortedByDescending { it.score }
+    }
+
+    val isCardLocked = state.stage == GameStage.REVEAL_CARD
+    var repoInput by remember(state.preferences.githubRepoSlug) {
+        mutableStateOf(state.preferences.githubRepoSlug)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        contentColor = PearlText
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column {
+                Text("Marcador y Shots", style = MaterialTheme.typography.headlineMedium, color = PearlText)
+                Text(
+                    text = "Retos cumplidos: ${state.preferences.totalRetosDone} • Shots totales: ${state.preferences.totalShotsServed}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+            }
+
+            if (sortedPlayers.isEmpty()) {
+                Text(
+                    text = "Aún no hay jugadores registrados en esta ronda.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+            } else {
+                sortedPlayers.forEachIndexed { idx, player ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = VelvetWineSurface,
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (idx == 0 && player.score > 0) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = "Líder",
+                                    tint = QuitoGold,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(text = player.avatarEmoji, fontSize = 22.sp)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${player.name} (${player.gender.badge})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PearlText
+                                )
+                                val turnStr = player.turnOrder?.let { "Jugador #$it • " } ?: ""
+                                Text(
+                                    text = "$turnStr${QuitoRanks.getRankTitle(player.score)} • 🥃 ${player.shotsTaken} shots",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (player.shotsTaken > 0) RoseGlow else DustyRoseText
+                                )
+                            }
+                            Text(
+                                text = "${player.score} pts",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = QuitoGold
+                            )
+                            if (!isCardLocked) {
+                                IconButton(
+                                    onClick = { onRemovePlayer(player.id) },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Quitar jugador",
+                                        tint = RoseGlow
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Vibración al tirar dados o cartas", style = MaterialTheme.typography.bodyLarge, color = PearlText)
+                Switch(
+                    checked = state.preferences.hapticsEnabled,
+                    onCheckedChange = onSetHaptics
+                )
+            }
+
+            if (!isCardLocked) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = VelvetWineSurface,
+                    border = BorderStroke(1.dp, VelvetBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                tint = QuitoGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Actualizaciones desde GitHub (v${BuildConfig.VERSION_NAME})",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PearlText
+                            )
+                        }
+
+                        Text(
+                            text = "Vincula tu repositorio (ej: tu-usuario/Chulla-vida) para que la app notifique automáticamente cuando publiques una nueva versión.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DustyRoseText
+                        )
+
+                        OutlinedTextField(
+                            value = repoInput,
+                            onValueChange = { repoInput = it },
+                            label = { Text("Repositorio GitHub") },
+                            placeholder = { Text("usuario/Chulla-vida") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("github_repo_input")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onSaveGithubRepo(repoInput) },
+                                enabled = !state.isCheckingUpdates,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("save_github_repo_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Vincular y buscar")
+                            }
+
+                            if (state.preferences.githubRepoSlug.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = onCheckUpdates,
+                                    enabled = !state.isCheckingUpdates,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, VelvetBorder)
+                                ) {
+                                    Text(
+                                        text = if (state.isCheckingUpdates) "Buscando..." else "Verificar",
+                                        color = PearlText
+                                    )
+                                }
+                            }
+                        }
+
+                        when (val status = state.updateCheckResult) {
+                            UpdateCheckResult.NotConfigured -> Unit
+                            is UpdateCheckResult.UpToDate -> {
+                                Text(
+                                    text = "Estás al día (${status.latestVersion}).",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ExitoVerde
+                                )
+                            }
+                            is UpdateCheckResult.UpdateAvailable -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Nueva versión: ${status.release.tagName}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = QuitoGold
+                                    )
+                                    TextButton(onClick = { onOpenReleaseUrl(status.release.preferredOpenUrl) }) {
+                                        Text("Actualizar", color = RoseGlow)
+                                    }
+                                }
+                            }
+                            is UpdateCheckResult.Error -> {
+                                Text(
+                                    text = status.message,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = RoseGlow
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenTermsAndConsent()
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Text("Términos +18", color = PearlText)
+                    }
+
+                    OutlinedButton(
+                        onClick = onResetScores,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp), tint = RoseGlow)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Reiniciar", color = PearlText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateAvailableDialog(
+    release: GitHubReleaseInfo,
+    onDismiss: () -> Unit,
+    onOpenDownload: (String) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    tint = QuitoGold
+                )
+                Text("¡Nueva versión ${release.tagName}!")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Hay una actualización disponible para Chulla Vida (tienes v${BuildConfig.VERSION_NAME}).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                if (release.notes.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = VelvetWineSurface,
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Text(
+                            text = release.notes.take(240),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DustyRoseText,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onOpenDownload(release.preferredOpenUrl) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CrimsonPrimary,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.testTag("download_update_button")
+            ) {
+                Text("Actualizar ahora")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Más tarde", color = DustyRoseText)
+            }
+        }
+    )
+}
+
+fun openExternalUrl(context: android.content.Context, url: String) {
+    val safeUri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    val intent = Intent(Intent.ACTION_VIEW, safeUri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+}

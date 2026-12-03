@@ -1,0 +1,86 @@
+package com.example
+
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.GameViewModel
+import com.example.ui.screens.ChullaVidaScreen
+import com.example.ui.theme.ChullaVidaTheme
+import com.example.ui.theme.NightObsidian
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
+        setContent {
+            ChullaVidaTheme {
+                ChullaVidaApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun ChullaVidaApp(
+    viewModel: GameViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = NightObsidian,
+        contentWindowInsets = WindowInsets.safeDrawing
+    ) { innerPadding ->
+        ChullaVidaScreen(
+            state = state,
+            onSetAge18Confirmed = viewModel::setAge18Confirmed,
+            onSetTermsAccepted = viewModel::setTermsAccepted,
+            onSetMutualConsentConfirmed = viewModel::setMutualConsentConfirmed,
+            onAcceptAllClauses = viewModel::acceptAllConsentClauses,
+            onEnterGameAfterConsent = viewModel::enterGameAfterConsent,
+            onContinueFromHowToPlay = viewModel::continueFromHowToPlay,
+            onOpenHowToPlay = viewModel::openHowToPlay,
+            onOpenConsentGate = viewModel::openConsentGate,
+            onRollPlayerDice = viewModel::rollDiceForPlayer,
+            onRollAllDice = viewModel::rollDiceForAllPlayers,
+            onStartCardGame = viewModel::startCardGameWithDiceOrder,
+            onOpenDiceLobby = viewModel::openDiceLobby,
+            onClearDiceRolls = viewModel::clearDiceRolls,
+            onDrawCard = viewModel::drawCardFromDeck,
+            onRollChallengePartnerDice = viewModel::rollDiceForChallengePartner,
+            onSelectPartner = viewModel::selectPartner,
+            onCompleteCardSuccess = viewModel::completeCardSuccess,
+            onDeclineAndDrinkShots = viewModel::declineAndDrinkShots,
+            onNextPlayer = viewModel::advanceTurn,
+            onAddPlayer = viewModel::addPlayer,
+            onUpdatePlayerGender = viewModel::updatePlayerGender,
+            onRemovePlayer = viewModel::removePlayer,
+            onResetScores = viewModel::resetScoresAndShots,
+            onSetHaptics = viewModel::setHapticsEnabled,
+            onSaveGithubRepo = viewModel::saveGithubRepoAndCheck,
+            onCheckUpdates = { viewModel.checkForAppUpdates() },
+            onDismissUpdateNotice = viewModel::dismissUpdateNotice,
+            onSetTargetWinnerScore = viewModel::setTargetWinnerScore,
+            onFinishGameNow = viewModel::finishGameNow,
+            onDismissFinishDisclaimer = viewModel::dismissFinishDisclaimerDialog,
+            onPlayAgain = viewModel::playAgainSamePlayers,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
+}
