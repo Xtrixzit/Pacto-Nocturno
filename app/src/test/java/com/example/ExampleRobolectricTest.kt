@@ -3,6 +3,8 @@ package com.example
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.GitHubUpdateChecker
+import com.example.data.UpdateCheckResult
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
@@ -116,5 +118,38 @@ class ExampleRobolectricTest {
         assertTrue(vm.uiState.value.showFinishDisclaimerDialog)
         vm.dismissFinishDisclaimerDialog()
         assertFalse(vm.uiState.value.showFinishDisclaimerDialog)
+    }
+
+    @Test
+    fun `github release json detects same tag with newer build number`() {
+        val checker = GitHubUpdateChecker()
+        val json = """
+            [
+              {
+                "tag_name": "v1.2",
+                "name": "Chulla Vida v1.2",
+                "body": "Actualización [build:5]",
+                "draft": false,
+                "html_url": "https://github.com/franklin/Chulla-vida/releases/tag/v1.2",
+                "assets": [
+                  {
+                    "name": "Chulla-Vida-v1.2.apk",
+                    "browser_download_url": "https://github.com/franklin/Chulla-vida/releases/download/v1.2/Chulla-Vida-v1.2.apk"
+                  }
+                ]
+              }
+            ]
+        """.trimIndent()
+        val res = checker.evaluateReleasesJson(
+            bodyStr = json,
+            slug = "franklin/Chulla-vida",
+            currentVersionName = "1.2",
+            currentVersionCode = 2
+        ) as? UpdateCheckResult.UpdateAvailable
+        assertNotNull(res)
+        assertEquals(
+            "https://github.com/franklin/Chulla-vida/releases/download/v1.2/Chulla-Vida-v1.2.apk",
+            res!!.release.apkDownloadUrl
+        )
     }
 }

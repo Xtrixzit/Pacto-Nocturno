@@ -16,8 +16,12 @@ android {
     applicationId = "com.aistudio.chullareto.qtecmv"
     minSdk = 24
     targetSdk = 36
-    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
-    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 2
+    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.2"
+    val defaultGithubRepo = (System.getenv("APP_GITHUB_REPO") ?: "")
+      .trim()
+      .replace("\"", "")
+    buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"$defaultGithubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

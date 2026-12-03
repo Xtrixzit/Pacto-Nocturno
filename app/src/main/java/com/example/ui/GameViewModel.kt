@@ -157,9 +157,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     hasAutoDetectedLocation = true
                     detectLocationByGps()
                 }
-                if (!hasAutoCheckedUpdates && prefs.githubRepoSlug.isNotBlank()) {
+                val effectiveRepo = prefs.githubRepoSlug.ifBlank {
+                    GitHubRepoSlugParser.normalize(BuildConfig.DEFAULT_GITHUB_REPO)
+                }
+                if (!hasAutoCheckedUpdates && effectiveRepo.isNotBlank()) {
                     hasAutoCheckedUpdates = true
-                    checkForAppUpdates(prefs.githubRepoSlug)
+                    checkForAppUpdates(effectiveRepo)
                 }
             }
         }
@@ -886,10 +889,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveGithubRepoAndCheck(rawInput: String) {
-        val normalized = GitHubRepoSlugParser.normalize(rawInput)
-        viewModelScope.launch {
-            preferencesRepository.setGithubRepoSlug(normalized)
-            if (normalized.isEmpty()) {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) {
+            viewModelScope.launch {
+                preferencesRepository.setGithubRepoSlug("")
                 _uiState.update {
                     it.copy(
                         isCheckingUpdates = false,
@@ -897,14 +900,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         updateBannerDismissed = false
                     )
                 }
-            } else {
-                checkForAppUpdates(normalized)
             }
+            return
+        }
+
+        val normalized = GitHubRepoSlugParser.normalize(trimmed)
+        if (normalized.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = false,
+                    updateCheckResult = UpdateCheckResult.Error(
+                        "Formato inválido. Escribe usuario/repositorio (ej: tu-usuario/Chulla-vida) o pega el enlace de GitHub."
+                    ),
+                    updateBannerDismissed = false
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            preferencesRepository.setGithubRepoSlug(normalized)
+            checkForAppUpdates(normalized)
         }
     }
 
     fun checkForAppUpdates(repoOverride: String? = null) {
-        val slug = GitHubRepoSlugParser.normalize(repoOverride ?: _uiState.value.preferences.githubRepoSlug)
+        val rawRepo = repoOverride
+            ?: _uiState.value.preferences.githubRepoSlug.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
+        val slug = GitHubRepoSlugParser.normalize(rawRepo)
         if (slug.isEmpty()) {
             _uiState.update {
                 it.copy(
@@ -918,7 +941,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isCheckingUpdates = true, updateBannerDismissed = false) }
             val result = updateChecker.checkLatestRelease(
                 rawRepoSlug = slug,
-                currentVersionName = BuildConfig.VERSION_NAME
+                currentVersionName = BuildConfig.VERSION_NAME,
+                currentVersionCode = BuildConfig.VERSION_CODE
             )
             _uiState.update {
                 it.copy(

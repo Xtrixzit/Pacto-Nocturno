@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -304,6 +305,7 @@ fun ChullaVidaScreen(
                 stage = state.stage,
                 titleText = state.regionalProfile.shortTitle,
                 totalShots = state.players.sumOf { it.shotsTaken },
+                hasUpdateAvailable = availableRelease != null,
                 onLeftAction = {
                     when (state.stage) {
                         GameStage.AGE_CONSENT_GATE -> Unit
@@ -380,6 +382,15 @@ fun ChullaVidaScreen(
                                 onDetectGps = requestGpsOrDetect,
                                 onOpenRegionPicker = { showRegionDialog = true }
                             )
+                        }
+
+                        if (availableRelease != null) {
+                            item {
+                                UpdateAvailableBannerCard(
+                                    release = availableRelease,
+                                    onDownloadClick = { openExternalUrl(context, availableRelease.preferredOpenUrl) }
+                                )
+                            }
                         }
 
                         item {
@@ -1292,6 +1303,7 @@ private fun TopUtilityBar(
     stage: GameStage,
     titleText: String,
     totalShots: Int,
+    hasUpdateAvailable: Boolean,
     onLeftAction: () -> Unit,
     onTitleClick: () -> Unit,
     onOpenScoreboard: () -> Unit
@@ -1396,8 +1408,8 @@ private fun TopUtilityBar(
         Surface(
             onClick = onOpenScoreboard,
             shape = RoundedCornerShape(50),
-            color = VelvetWineSurface,
-            border = BorderStroke(1.dp, VelvetBorder),
+            color = if (hasUpdateAvailable) RoseContainerDark else VelvetWineSurface,
+            border = BorderStroke(1.dp, if (hasUpdateAvailable) QuitoGold else VelvetBorder),
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .testTag("open_scoreboard_button")
@@ -1407,14 +1419,14 @@ private fun TopUtilityBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.EmojiEvents,
-                    contentDescription = "Marcador y shots",
+                    imageVector = if (hasUpdateAvailable) Icons.Rounded.SystemUpdate else Icons.Rounded.EmojiEvents,
+                    contentDescription = if (hasUpdateAvailable) "Actualización disponible y marcador" else "Marcador y shots",
                     tint = QuitoGold,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "🥃 $totalShots",
+                    text = if (hasUpdateAvailable) "APK • 🥃 $totalShots" else "🥃 $totalShots",
                     style = MaterialTheme.typography.labelLarge,
                     color = PearlText
                 )
@@ -1706,6 +1718,66 @@ private fun RegionalGpsBannerCard(
                     .testTag("change_region_button")
             ) {
                 Text("Cambiar", color = RoseGlow)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateAvailableBannerCard(
+    release: com.example.data.GitHubReleaseInfo,
+    onDownloadClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("update_available_banner"),
+        shape = RoundedCornerShape(18.dp),
+        color = RoseContainerDark,
+        border = BorderStroke(1.5.dp, QuitoGold)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = "Nueva actualización disponible",
+                tint = QuitoGold,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "¡Nueva versión ${release.tagName} en GitHub!",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = QuitoGold,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (release.apkDownloadUrl != null) {
+                        "Toca Descargar para bajar el APK actualizado."
+                    } else {
+                        "Hay una nueva actualización lista para ver en GitHub."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PearlText
+                )
+            }
+            Button(
+                onClick = onDownloadClick,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = QuitoGold,
+                    contentColor = InkBlack
+                ),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("banner_download_update_button")
+            ) {
+                Text("Descargar", fontWeight = FontWeight.Bold)
             }
         }
     }

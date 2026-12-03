@@ -708,8 +708,9 @@ fun ScoreboardModalSheet(
     }
 
     val isCardLocked = state.stage == GameStage.REVEAL_CARD
-    var repoInput by remember(state.preferences.githubRepoSlug) {
-        mutableStateOf(state.preferences.githubRepoSlug)
+    val effectiveGithubSlug = state.preferences.githubRepoSlug.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
+    var repoInput by remember(effectiveGithubSlug) {
+        mutableStateOf(effectiveGithubSlug)
     }
 
     ModalBottomSheet(
@@ -843,7 +844,7 @@ fun ScoreboardModalSheet(
                         }
 
                         Text(
-                            text = "Vincula tu repositorio (ej: tu-usuario/Chulla-vida) para que la app notifique automáticamente cuando publiques una nueva versión.",
+                            text = "Vincula tu repositorio (ej: tu-usuario/Chulla-vida o pega el enlace completo). Revisamos Releases, Tags y actualizaciones directas en GitHub.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = DustyRoseText
                         )
@@ -871,10 +872,10 @@ fun ScoreboardModalSheet(
                                     .testTag("save_github_repo_button"),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Vincular y buscar")
+                                Text(if (state.isCheckingUpdates) "Buscando..." else "Vincular y buscar")
                             }
 
-                            if (state.preferences.githubRepoSlug.isNotBlank()) {
+                            if (effectiveGithubSlug.isNotBlank()) {
                                 OutlinedButton(
                                     onClick = onCheckUpdates,
                                     enabled = !state.isCheckingUpdates,

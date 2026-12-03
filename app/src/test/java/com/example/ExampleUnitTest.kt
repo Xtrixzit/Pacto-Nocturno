@@ -1,9 +1,11 @@
 package com.example
 
 import com.example.data.GitHubRepoSlugParser
+import com.example.data.GitHubUpdateChecker
 import com.example.data.QuitoContentCatalog
 import com.example.data.RegionalCatalog
 import com.example.data.RegionalStyleId
+import com.example.data.UpdateCheckResult
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
@@ -14,10 +16,15 @@ import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
 import com.example.data.model.PlayerGender
 import com.example.data.model.QuitoRanks
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 class ExampleUnitTest {
 
@@ -218,6 +225,70 @@ class ExampleUnitTest {
                     assertTrue(rendered.isNotBlank())
                 }
             }
+        }
+    }
+
+    @Test
+    fun githubUpdateCheckerDetectsUpdatesFromBranchGradleFallback() {
+        val gradleSample = """
+            versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 4
+            versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.4"
+        """.trimIndent()
+        assertEquals("1.4", GitHubRepoSlugParser.extractVersionNameFromGradle(gradleSample))
+        assertEquals(4, GitHubRepoSlugParser.extractVersionCodeFromGradle(gradleSample))
+        assertEquals(7, GitHubRepoSlugParser.extractBuildNumber("Notas de prueba [build:7]"))
+        assertEquals("franklin/Chulla-vida", GitHubRepoSlugParser.normalize("franklin/Chulla vida"))
+
+        // End-to-end fallback when GitHub Releases/Tags return 404 and branch main has bumped versionName + Chulla-Vida.apk
+        val server = ServerSocket(0)
+        val serverThread = thread(start = true) {
+            repeat(8) {
+                runCatching {
+                    server.accept().use { socket ->
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        val requestLine = reader.readLine().orEmpty()
+                        while (true) {
+                            val line = reader.readLine()
+                            if (line.isNullOrEmpty()) break
+                        }
+                        val (status, body) = when {
+                            "/app/build.gradle.kts" in requestLine -> "200 OK" to gradleSample
+                            "/Chulla-Vida.apk" in requestLine -> "200 OK" to ""
+                            else -> "404 Not Found" to """{"message":"Not Found"}"""
+                        }
+                        val out = socket.getOutputStream()
+                        val bytes = body.toByteArray()
+                        val headers = "HTTP/1.1 $status\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        out.write(headers.toByteArray())
+                        if (!requestLine.startsWith("HEAD") && bytes.isNotEmpty()) {
+                            out.write(bytes)
+                        }
+                        out.flush()
+                    }
+                }
+            }
+        }
+
+        try {
+            val baseUrl = "http://127.0.0.1:${server.localPort}"
+            val localChecker = GitHubUpdateChecker(
+                apiBaseUrl = baseUrl,
+                rawBaseUrl = baseUrl,
+                webBaseUrl = "https://github.com"
+            )
+            val fallbackRes = runBlocking {
+                localChecker.checkLatestRelease(
+                    rawRepoSlug = "franklin/Chulla-vida",
+                    currentVersionName = "1.2",
+                    currentVersionCode = 2
+                )
+            } as? UpdateCheckResult.UpdateAvailable
+            assertTrue("Expected UpdateAvailable from branch fallback, got $fallbackRes", fallbackRes != null)
+            assertEquals("v1.4", fallbackRes!!.release.tagName)
+            assertEquals("https://github.com/franklin/Chulla-vida/raw/main/Chulla-Vida.apk", fallbackRes.release.apkDownloadUrl)
+        } finally {
+            runCatching { server.close() }
+            serverThread.join(1500)
         }
     }
 }

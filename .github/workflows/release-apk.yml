@@ -42,6 +42,20 @@ jobs:
         id: meta
         shell: bash
         run: |
+          BASE_VER=$(grep 'versionName =' app/build.gradle.kts | sed -E 's/.*\?: *"([^"]+)".*/\1/' | head -n1)
+          if [ -z "$BASE_VER" ] || [ "$BASE_VER" = "APP_VERSION_NAME" ]; then
+            BASE_VER="1.2"
+          fi
+          BASE_CODE=$(grep 'versionCode =' app/build.gradle.kts | sed -E 's/.*\?: *([0-9]+).*/\1/' | head -n1)
+          if [ -z "$BASE_CODE" ]; then
+            BASE_CODE=2
+          fi
+          RUN_NUM="${{ github.run_number }}"
+          if [ -z "$RUN_NUM" ] || [ "$RUN_NUM" -lt 1 ]; then
+            RUN_NUM=1
+          fi
+          VERSION_CODE=$((BASE_CODE + RUN_NUM))
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.version_tag }}"
             NOTES="${{ inputs.release_notes }}"
@@ -49,23 +63,17 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
             NOTES="Actualización automática publicada para ${TAG}."
           else
-            DEFAULT_VER=$(grep 'versionName =' app/build.gradle.kts | sed -E 's/.*\?: *"([^"]+)".*/\1/' | head -n1)
-            if [ -z "$DEFAULT_VER" ] || [ "$DEFAULT_VER" = "APP_VERSION_NAME" ]; then
-              DEFAULT_VER="1.0"
-            fi
-            TAG="v${DEFAULT_VER}"
+            TAG="v${BASE_VER}.${RUN_NUM}"
             NOTES="APK instalable de Chulla Vida (${TAG}) generado automáticamente."
           fi
 
           VERSION_NAME="${TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           if [ -z "$VERSION_NAME" ]; then
-            VERSION_NAME="1.0"
+            VERSION_NAME="${BASE_VER}.${RUN_NUM}"
           fi
-          VERSION_CODE="${{ github.run_number }}"
-          if [ -z "$VERSION_CODE" ] || [ "$VERSION_CODE" -lt 1 ]; then
-            VERSION_CODE=1
-          fi
+          NOTES="${NOTES} [build:${VERSION_CODE}]"
+
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -99,6 +107,7 @@ jobs:
         env:
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APP_GITHUB_REPO: ${{ github.repository }}
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Preparar archivo APK del Release
