@@ -134,8 +134,8 @@ class ExampleUnitTest {
 
     @Test
     fun githubRepoParserNormalizesUrlsAndComparesVersions() {
-        assertEquals("franklin/Chulla-vida", GitHubRepoSlugParser.normalize("franklin/Chulla-vida"))
-        assertEquals("franklin/Chulla-vida", GitHubRepoSlugParser.normalize("https://github.com/franklin/Chulla-vida.git"))
+        assertEquals("franklin/Pacto-Nocturno", GitHubRepoSlugParser.normalize("franklin/Pacto-Nocturno"))
+        assertEquals("franklin/Pacto-Nocturno", GitHubRepoSlugParser.normalize("https://github.com/franklin/Pacto-Nocturno.git"))
         assertEquals("", GitHubRepoSlugParser.normalize("invalid"))
 
         assertTrue(GitHubRepoSlugParser.isNewerVersion("v1.1.0", "1.0"))
@@ -218,6 +218,8 @@ class ExampleUnitTest {
         RegionalCatalog.allProfiles.forEach { profile ->
             assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.displayTitle.lowercase())
             assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.shortTitle.lowercase())
+            assertFalse("Unexpected old title in ${profile.id}", "chulla" in profile.displayTitle.lowercase())
+            assertFalse("Unexpected old title in ${profile.id}", "chulla" in profile.shortTitle.lowercase())
             QuitoContentCatalog.challenges.forEach { card ->
                 PlayerGender.entries.forEach { gender ->
                     val rendered = card.promptFor(gender, profile)
@@ -237,9 +239,9 @@ class ExampleUnitTest {
         assertEquals("1.4", GitHubRepoSlugParser.extractVersionNameFromGradle(gradleSample))
         assertEquals(4, GitHubRepoSlugParser.extractVersionCodeFromGradle(gradleSample))
         assertEquals(7, GitHubRepoSlugParser.extractBuildNumber("Notas de prueba [build:7]"))
-        assertEquals("franklin/Chulla-vida", GitHubRepoSlugParser.normalize("franklin/Chulla vida"))
+        assertEquals("franklin/Pacto-Nocturno", GitHubRepoSlugParser.normalize("franklin/Pacto Nocturno"))
 
-        // End-to-end fallback when GitHub Releases/Tags return 404 and branch main has bumped versionName + Chulla-Vida.apk
+        // End-to-end fallback when GitHub Releases/Tags return 404 and branch main has bumped versionName + Pacto-Nocturno.apk
         val server = ServerSocket(0)
         val serverThread = thread(start = true) {
             repeat(8) {
@@ -253,7 +255,7 @@ class ExampleUnitTest {
                         }
                         val (status, body) = when {
                             "/app/build.gradle.kts" in requestLine -> "200 OK" to gradleSample
-                            "/Chulla-Vida.apk" in requestLine -> "200 OK" to ""
+                            "/Pacto-Nocturno.apk" in requestLine -> "200 OK" to ""
                             else -> "404 Not Found" to """{"message":"Not Found"}"""
                         }
                         val out = socket.getOutputStream()
@@ -278,14 +280,14 @@ class ExampleUnitTest {
             )
             val fallbackRes = runBlocking {
                 localChecker.checkLatestRelease(
-                    rawRepoSlug = "franklin/Chulla-vida",
-                    currentVersionName = "1.2",
-                    currentVersionCode = 2
+                    rawRepoSlug = "franklin/Pacto-Nocturno",
+                    currentVersionName = "1.3",
+                    currentVersionCode = 3
                 )
             } as? UpdateCheckResult.UpdateAvailable
             assertTrue("Expected UpdateAvailable from branch fallback, got $fallbackRes", fallbackRes != null)
             assertEquals("v1.4", fallbackRes!!.release.tagName)
-            assertEquals("https://github.com/franklin/Chulla-vida/raw/main/Chulla-Vida.apk", fallbackRes.release.apkDownloadUrl)
+            assertEquals("https://github.com/franklin/Pacto-Nocturno/raw/main/Pacto-Nocturno.apk", fallbackRes.release.apkDownloadUrl)
         } finally {
             runCatching { server.close() }
             serverThread.join(1500)

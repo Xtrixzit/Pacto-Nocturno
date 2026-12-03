@@ -61,8 +61,8 @@ object RegionalCatalog {
     private val profiles: Map<RegionalStyleId, RegionalProfile> = mapOf(
         RegionalStyleId.QUITO to RegionalProfile(
             id = RegionalStyleId.QUITO,
-            displayTitle = "Chulla Vida",
-            shortTitle = "CHULLA VIDA",
+            displayTitle = "Pacto Nocturno",
+            shortTitle = "PACTO NOCTURNO",
             editionTag = "✦ EDICIÓN QUITO • +18 ✦",
             defaultPlaceLabel = "Quito, Ecuador",
             partyWord = "farra",
@@ -91,8 +91,8 @@ object RegionalCatalog {
         ),
         RegionalStyleId.ECUADOR to RegionalProfile(
             id = RegionalStyleId.ECUADOR,
-            displayTitle = "Chulla Farra",
-            shortTitle = "CHULLA FARRA",
+            displayTitle = "Pacto Nocturno",
+            shortTitle = "PACTO NOCTURNO",
             editionTag = "✦ EDICIÓN ECUADOR • +18 ✦",
             defaultPlaceLabel = "Ecuador",
             partyWord = "farra",
@@ -196,7 +196,7 @@ object RegionalCatalog {
         ),
         RegionalStyleId.GLOBAL to RegionalProfile(
             id = RegionalStyleId.GLOBAL,
-            displayTitle = "Pacto Nocturno +18",
+            displayTitle = "Pacto Nocturno",
             shortTitle = "PACTO NOCTURNO",
             editionTag = "✦ EDICIÓN INTERNACIONAL • +18 ✦",
             defaultPlaceLabel = "Modo Internacional",

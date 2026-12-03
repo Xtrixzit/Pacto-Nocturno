@@ -1,5 +1,5 @@
 {
-  "name": "Chulla Vida",
+  "name": "Pacto Nocturno",
   "description": "Juego +18 de dados, 80 cartas por intensidad, shots y jerga adaptada por GPS según tu ciudad o país.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

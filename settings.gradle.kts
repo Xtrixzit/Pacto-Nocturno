@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Chulla Vida"
+rootProject.name = "Pacto Nocturno"
 
 include(":app")

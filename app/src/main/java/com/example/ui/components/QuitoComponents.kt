@@ -844,7 +844,7 @@ fun ScoreboardModalSheet(
                         }
 
                         Text(
-                            text = "Vincula tu repositorio (ej: tu-usuario/Chulla-vida o pega el enlace completo). Revisamos Releases, Tags y actualizaciones directas en GitHub.",
+                            text = "Vincula tu repositorio (ej: tu-usuario/Pacto-Nocturno o pega el enlace completo). Revisamos Releases, Tags y actualizaciones directas en GitHub.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = DustyRoseText
                         )
@@ -853,7 +853,7 @@ fun ScoreboardModalSheet(
                             value = repoInput,
                             onValueChange = { repoInput = it },
                             label = { Text("Repositorio GitHub") },
-                            placeholder = { Text("usuario/Chulla-vida") },
+                            placeholder = { Text("usuario/Pacto-Nocturno") },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1113,7 +1113,7 @@ fun RegionStylePickerDialog(
 @Composable
 fun UpdateAvailableDialog(
     release: GitHubReleaseInfo,
-    appTitle: String = "Chulla Vida",
+    appTitle: String = "Pacto Nocturno",
     onDismiss: () -> Unit,
     onOpenDownload: (String) -> Unit
 ) {

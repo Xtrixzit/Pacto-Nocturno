@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.chullareto.qtecmv"
     minSdk = 24
     targetSdk = 36
-    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 2
-    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.2"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 4
+    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.4"
     val defaultGithubRepo = (System.getenv("APP_GITHUB_REPO") ?: "")
       .trim()
       .replace("\"", "")
@@ -155,6 +155,9 @@ abstract class SyncRootApkTask : org.gradle.api.DefaultTask() {
   @get:org.gradle.api.tasks.OutputFile
   abstract val targetApk: org.gradle.api.file.RegularFileProperty
 
+  @get:org.gradle.api.tasks.Internal
+  abstract val legacyApk: org.gradle.api.file.RegularFileProperty
+
   @org.gradle.api.tasks.TaskAction
   fun syncApk() {
     val src = sourceApk.get().asFile
@@ -162,13 +165,18 @@ abstract class SyncRootApkTask : org.gradle.api.DefaultTask() {
     if (src.exists()) {
       src.copyTo(dst, overwrite = true)
     }
+    val oldFile = legacyApk.orNull?.asFile
+    if (oldFile != null && oldFile.exists() && oldFile.absolutePath != dst.absolutePath) {
+      oldFile.delete()
+    }
   }
 }
 
 val syncRootDebugApk = tasks.register<SyncRootApkTask>("syncRootDebugApk") {
   dependsOn("packageDebug")
   sourceApk.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
-  targetApk.set(rootProject.layout.projectDirectory.file("Chulla-Vida.apk"))
+  targetApk.set(rootProject.layout.projectDirectory.file("Pacto-Nocturno.apk"))
+  legacyApk.set(rootProject.layout.projectDirectory.file("Chulla-Vida.apk"))
 }
 
 tasks.matching { it.name == "assembleDebug" }.configureEach {

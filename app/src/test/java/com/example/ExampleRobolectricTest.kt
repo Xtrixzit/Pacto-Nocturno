@@ -29,7 +29,7 @@ class ExampleRobolectricTest {
     fun `read app name from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("Chulla Vida", appName)
+        assertEquals("Pacto Nocturno", appName)
     }
 
     @Test
@@ -126,15 +126,15 @@ class ExampleRobolectricTest {
         val json = """
             [
               {
-                "tag_name": "v1.2",
-                "name": "Chulla Vida v1.2",
+                "tag_name": "v1.4",
+                "name": "Pacto Nocturno v1.4",
                 "body": "Actualización [build:5]",
                 "draft": false,
-                "html_url": "https://github.com/franklin/Chulla-vida/releases/tag/v1.2",
+                "html_url": "https://github.com/franklin/Pacto-Nocturno/releases/tag/v1.4",
                 "assets": [
                   {
-                    "name": "Chulla-Vida-v1.2.apk",
-                    "browser_download_url": "https://github.com/franklin/Chulla-vida/releases/download/v1.2/Chulla-Vida-v1.2.apk"
+                    "name": "Pacto-Nocturno-v1.4.apk",
+                    "browser_download_url": "https://github.com/franklin/Pacto-Nocturno/releases/download/v1.4/Pacto-Nocturno-v1.4.apk"
                   }
                 ]
               }
@@ -142,13 +142,13 @@ class ExampleRobolectricTest {
         """.trimIndent()
         val res = checker.evaluateReleasesJson(
             bodyStr = json,
-            slug = "franklin/Chulla-vida",
-            currentVersionName = "1.2",
-            currentVersionCode = 2
+            slug = "franklin/Pacto-Nocturno",
+            currentVersionName = "1.4",
+            currentVersionCode = 4
         ) as? UpdateCheckResult.UpdateAvailable
         assertNotNull(res)
         assertEquals(
-            "https://github.com/franklin/Chulla-vida/releases/download/v1.2/Chulla-Vida-v1.2.apk",
+            "https://github.com/franklin/Pacto-Nocturno/releases/download/v1.4/Pacto-Nocturno-v1.4.apk",
             res!!.release.apkDownloadUrl
         )
     }

@@ -910,7 +910,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     isCheckingUpdates = false,
                     updateCheckResult = UpdateCheckResult.Error(
-                        "Formato inválido. Escribe usuario/repositorio (ej: tu-usuario/Chulla-vida) o pega el enlace de GitHub."
+                        "Formato inválido. Escribe usuario/repositorio (ej: tu-usuario/Pacto-Nocturno) o pega el enlace de GitHub."
                     ),
                     updateBannerDismissed = false
                 )

@@ -310,8 +310,9 @@ class GitHubUpdateChecker(
         currentVersionCode: Int
     ): UpdateCheckResult? {
         for (branch in branches) {
+            val cacheBust = System.currentTimeMillis()
             val gradleResp = fetchBody(
-                url = "$rawBaseUrl/$slug/$branch/app/build.gradle.kts",
+                url = "$rawBaseUrl/$slug/$branch/app/build.gradle.kts?cb=$cacheBust",
                 isGitHubApi = false
             )
             if (gradleResp is FetchResult.Success) {
@@ -346,19 +347,22 @@ class GitHubUpdateChecker(
     }
 
     private fun findRawApkDownloadUrl(slug: String, branches: List<String>): String? {
+        val candidateApkNames = listOf("Pacto-Nocturno.apk", "Chulla-Vida.apk")
         for (branch in branches) {
-            val rawCheckUrl = "$rawBaseUrl/$slug/$branch/Chulla-Vida.apk"
-            val request = Request.Builder()
-                .url(rawCheckUrl)
-                .head()
-                .header("Cache-Control", "no-cache")
-                .header("User-Agent", "ChullaVida-Android")
-                .build()
-            val exists = runCatching {
-                client.newCall(request).execute().use { it.isSuccessful }
-            }.getOrDefault(false)
-            if (exists) {
-                return "$webBaseUrl/$slug/raw/$branch/Chulla-Vida.apk"
+            for (apkName in candidateApkNames) {
+                val rawCheckUrl = "$rawBaseUrl/$slug/$branch/$apkName?cb=${System.currentTimeMillis()}"
+                val request = Request.Builder()
+                    .url(rawCheckUrl)
+                    .head()
+                    .header("Cache-Control", "no-cache")
+                    .header("User-Agent", "PactoNocturno-Android")
+                    .build()
+                val exists = runCatching {
+                    client.newCall(request).execute().use { it.isSuccessful }
+                }.getOrDefault(false)
+                if (exists) {
+                    return "$webBaseUrl/$slug/raw/$branch/$apkName"
+                }
             }
         }
         return null
@@ -374,7 +378,7 @@ class GitHubUpdateChecker(
         val builder = Request.Builder()
             .url(url)
             .header("Cache-Control", "no-cache")
-            .header("User-Agent", "ChullaVida-Android")
+            .header("User-Agent", "PactoNocturno-Android")
         if (isGitHubApi) {
             builder.header("Accept", "application/vnd.github+json")
         }
