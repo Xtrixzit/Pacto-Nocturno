@@ -1,0 +1,105 @@
+name: Publicar APK Actualizable (Chulla Vida)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Etiqueta de versión para el Release (ej: v1.0, v1.1)'
+        required: true
+        default: 'v1.0'
+      release_notes:
+        description: 'Notas de la actualización para los jugadores'
+        required: false
+        default: 'Nueva actualización de Chulla Vida lista para descargar e instalar.'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Resolver versión y etiqueta
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            NOTES="Actualización automática publicada para ${TAG}."
+          else
+            TAG="${{ inputs.version_tag }}"
+            NOTES="${{ inputs.release_notes }}"
+          fi
+          VERSION_NAME="${TAG#v}"
+          VERSION_NAME="${VERSION_NAME#V}"
+          if [ -z "$VERSION_NAME" ]; then
+            VERSION_NAME="1.0"
+          fi
+          VERSION_CODE="${{ github.run_number }}"
+          if [ -z "$VERSION_CODE" ] || [ "$VERSION_CODE" -lt 1 ]; then
+            VERSION_CODE=1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          {
+            echo "notes<<EOF"
+            echo "${NOTES}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restaurar keystore consistente para actualizaciones
+        shell: bash
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Dar permisos a Gradle Wrapper
+        run: chmod +x gradlew
+
+      - name: Compilar APK actualizable
+        env:
+          APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Preparar archivo APK del Release
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Chulla-Vida-${{ steps.meta.outputs.tag }}.apk"
+
+      - name: Publicar Release en GitHub con el APK adjunto
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Chulla Vida ${{ steps.meta.outputs.tag }}"
+          body: ${{ steps.meta.outputs.notes }}
+          files: dist/Chulla-Vida-${{ steps.meta.outputs.tag }}.apk

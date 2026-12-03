@@ -788,13 +788,27 @@ fun ScoreboardModalSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "Nueva versión: ${status.release.tagName}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = QuitoGold
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Nueva versión: ${status.release.tagName}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = QuitoGold
+                                        )
+                                        Text(
+                                            text = if (status.release.apkDownloadUrl != null) {
+                                                "APK actualizable listo en GitHub Releases"
+                                            } else {
+                                                "Abrir página del Release en GitHub"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = DustyRoseText
+                                        )
+                                    }
                                     TextButton(onClick = { onOpenReleaseUrl(status.release.preferredOpenUrl) }) {
-                                        Text("Actualizar", color = RoseGlow)
+                                        Text(
+                                            text = if (status.release.apkDownloadUrl != null) "Descargar APK" else "Actualizar",
+                                            color = RoseGlow
+                                        )
                                     }
                                 }
                             }
@@ -847,6 +861,7 @@ fun UpdateAvailableDialog(
     onDismiss: () -> Unit,
     onOpenDownload: (String) -> Unit
 ) {
+    val hasDirectApk = release.apkDownloadUrl != null
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = VelvetBurgundy,
@@ -868,7 +883,11 @@ fun UpdateAvailableDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Hay una actualización disponible para Chulla Vida (tienes v${BuildConfig.VERSION_NAME}).",
+                    text = if (hasDirectApk) {
+                        "Hay una actualización de Chulla Vida (tienes v${BuildConfig.VERSION_NAME}). Al pulsar descargar se bajará el APK instalable desde GitHub."
+                    } else {
+                        "Hay una actualización de Chulla Vida (tienes v${BuildConfig.VERSION_NAME}) disponible en GitHub."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText
                 )
@@ -897,7 +916,7 @@ fun UpdateAvailableDialog(
                 ),
                 modifier = Modifier.testTag("download_update_button")
             ) {
-                Text("Actualizar ahora")
+                Text(if (hasDirectApk) "Descargar APK" else "Actualizar ahora")
             }
         },
         dismissButton = {
