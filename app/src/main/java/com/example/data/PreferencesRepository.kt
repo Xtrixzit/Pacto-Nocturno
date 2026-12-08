@@ -12,10 +12,23 @@ import com.example.data.model.GamePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/**
+ * Archivo físico de DataStore Preferences.
+ * NO cambiar `"chulla_vida_prefs"` en actualizaciones futuras sin añadir `SharedPreferencesMigration`
+ * o migración explícita; de lo contrario los usuarios perderán el estado de consentimiento +18 y región.
+ */
 private val Context.chullaDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "chulla_vida_prefs"
 )
 
+/**
+ * Repositorio local de preferencias (sin servidores externos ni cuentas de usuario).
+ *
+ * Mantenimiento en caso de fallas:
+ * - Si el aviso +18 vuelve a aparecer tras aceptarlo: revisar [markFirstLaunchConsentAccepted] y
+ *   [GameViewModel] (`shouldSkipConsent`).
+ * - Si la región elegida manualmente no se mantiene al reiniciar: revisar [Keys.PREFERRED_REGION_ID].
+ */
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {

@@ -49,6 +49,10 @@ import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetBurgundy
 import com.example.ui.theme.VelvetWineSurface
 
+/**
+ * Pantalla final de partida: muestra ganador, tabla de posiciones (por puntaje y menor cantidad de shots)
+ * y el aviso legal de no responsabilidad para juegos de adultos (+18).
+ */
 @Composable
 fun GameFinishedSection(
     state: ChullaVidaUiState,

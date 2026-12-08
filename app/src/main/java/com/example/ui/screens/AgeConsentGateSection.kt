@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,11 @@ import com.example.ui.theme.RoseGlow
 import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetWineSurface
 
+/**
+ * Puerta inicial de verificación de mayoría de edad (+18), consentimiento mutuo y consumo responsable.
+ * Solo se solicita en el primer inicio (persistido en DataStore via [PreferencesRepository]),
+ * y puede reabrirse manualmente desde el panel de marcador.
+ */
 @Composable
 fun AgeConsentGateSection(
     state: ChullaVidaUiState,
@@ -56,7 +62,8 @@ fun AgeConsentGateSection(
     onSetTermsAccepted: (Boolean) -> Unit,
     onSetMutualConsentConfirmed: (Boolean) -> Unit,
     onAcceptAllClauses: () -> Unit,
-    onEnterGame: () -> Unit
+    onEnterGame: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ChullaVidaBoxHeader(
@@ -211,6 +218,19 @@ fun AgeConsentGateSection(
             Text(
                 text = if (state.hasEnteredSession) "Volver al Juego" else "Aceptamos y Continuar",
                 style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        TextButton(
+            onClick = onOpenPrivacyPolicy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("open_privacy_policy_from_consent_button")
+        ) {
+            Text(
+                text = "Política de Privacidad y Uso de Datos",
+                color = DustyRoseText,
+                style = MaterialTheme.typography.labelLarge
             )
         }
     }

@@ -65,10 +65,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ButtonDefaults
@@ -110,6 +111,7 @@ import com.example.ui.theme.VelvetWineElevated
 import com.example.ui.theme.VelvetWineSurface
 import com.example.ui.theme.WingPink
 
+/** Cabecera visual principal; adapta título y subtítulo según el perfil regional GPS activo. */
 @Composable
 fun ChullaVidaBoxHeader(
     regionalProfile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
@@ -690,6 +692,10 @@ fun EditPlayerDialog(
     )
 }
 
+/**
+ * Hoja modal de marcador, historial de shots, ajustes de vibración, política de privacidad y
+ * (solo en builds `debug`) comprobador de actualizaciones por GitHub.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScoreboardModalSheet(
@@ -699,6 +705,7 @@ fun ScoreboardModalSheet(
     onResetScores: () -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onOpenTermsAndConsent: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit = {},
     onSaveGithubRepo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenReleaseUrl: (String) -> Unit
@@ -816,127 +823,152 @@ fun ScoreboardModalSheet(
             }
 
             if (!isCardLocked) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = VelvetWineSurface,
-                    border = BorderStroke(1.dp, VelvetBorder)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                if (BuildConfig.ENABLE_GITHUB_APK_UPDATES) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = VelvetWineSurface,
+                        border = BorderStroke(1.dp, VelvetBorder)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = QuitoGold,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Actualizaciones desde GitHub (v${BuildConfig.VERSION_NAME})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = PearlText
-                            )
-                        }
-
-                        Text(
-                            text = "Vincula tu repositorio (ej: tu-usuario/Pacto-Nocturno o pega el enlace completo). Revisamos Releases, Tags y actualizaciones directas en GitHub.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = DustyRoseText
-                        )
-
-                        OutlinedTextField(
-                            value = repoInput,
-                            onValueChange = { repoInput = it },
-                            label = { Text("Repositorio GitHub") },
-                            placeholder = { Text("usuario/Pacto-Nocturno") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("github_repo_input")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = { onSaveGithubRepo(repoInput) },
-                                enabled = !state.isCheckingUpdates,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("save_github_repo_button"),
-                                shape = RoundedCornerShape(12.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(if (state.isCheckingUpdates) "Buscando..." else "Vincular y buscar")
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = QuitoGold,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Actualizaciones desde GitHub (v${BuildConfig.VERSION_NAME})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PearlText
+                                )
                             }
 
-                            if (effectiveGithubSlug.isNotBlank()) {
-                                OutlinedButton(
-                                    onClick = onCheckUpdates,
+                            Text(
+                                text = "Vincula tu repositorio (ej: tu-usuario/Pacto-Nocturno o pega el enlace completo). Revisamos Releases, Tags y actualizaciones directas en GitHub.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DustyRoseText
+                            )
+
+                            OutlinedTextField(
+                                value = repoInput,
+                                onValueChange = { repoInput = it },
+                                label = { Text("Repositorio GitHub") },
+                                placeholder = { Text("usuario/Pacto-Nocturno") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("github_repo_input")
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onSaveGithubRepo(repoInput) },
                                     enabled = !state.isCheckingUpdates,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, VelvetBorder)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("save_github_repo_button"),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
+                                    Text(if (state.isCheckingUpdates) "Buscando..." else "Vincular y buscar")
+                                }
+
+                                if (effectiveGithubSlug.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = onCheckUpdates,
+                                        enabled = !state.isCheckingUpdates,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, VelvetBorder)
+                                    ) {
+                                        Text(
+                                            text = if (state.isCheckingUpdates) "Buscando..." else "Verificar",
+                                            color = PearlText
+                                        )
+                                    }
+                                }
+                            }
+
+                            when (val status = state.updateCheckResult) {
+                                UpdateCheckResult.NotConfigured -> Unit
+                                is UpdateCheckResult.UpToDate -> {
                                     Text(
-                                        text = if (state.isCheckingUpdates) "Buscando..." else "Verificar",
-                                        color = PearlText
+                                        text = "Estás al día (${status.latestVersion}).",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = ExitoVerde
+                                    )
+                                }
+                                is UpdateCheckResult.UpdateAvailable -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Nueva versión: ${status.release.tagName}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = QuitoGold
+                                            )
+                                            Text(
+                                                text = if (status.release.apkDownloadUrl != null) {
+                                                    "APK actualizable listo en GitHub Releases"
+                                                } else {
+                                                    "Abrir página del Release en GitHub"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = DustyRoseText
+                                            )
+                                        }
+                                        TextButton(onClick = { onOpenReleaseUrl(status.release.preferredOpenUrl) }) {
+                                            Text(
+                                                text = if (status.release.apkDownloadUrl != null) "Descargar APK" else "Actualizar",
+                                                color = RoseGlow
+                                            )
+                                        }
+                                    }
+                                }
+                                is UpdateCheckResult.Error -> {
+                                    Text(
+                                        text = status.message,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = RoseGlow
                                     )
                                 }
                             }
                         }
-
-                        when (val status = state.updateCheckResult) {
-                            UpdateCheckResult.NotConfigured -> Unit
-                            is UpdateCheckResult.UpToDate -> {
-                                Text(
-                                    text = "Estás al día (${status.latestVersion}).",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = ExitoVerde
-                                )
-                            }
-                            is UpdateCheckResult.UpdateAvailable -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Nueva versión: ${status.release.tagName}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = QuitoGold
-                                        )
-                                        Text(
-                                            text = if (status.release.apkDownloadUrl != null) {
-                                                "APK actualizable listo en GitHub Releases"
-                                            } else {
-                                                "Abrir página del Release en GitHub"
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = DustyRoseText
-                                        )
-                                    }
-                                    TextButton(onClick = { onOpenReleaseUrl(status.release.preferredOpenUrl) }) {
-                                        Text(
-                                            text = if (status.release.apkDownloadUrl != null) "Descargar APK" else "Actualizar",
-                                            color = RoseGlow
-                                        )
-                                    }
-                                }
-                            }
-                            is UpdateCheckResult.Error -> {
-                                Text(
-                                    text = status.message,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = RoseGlow
-                                )
-                            }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = VelvetWineSurface,
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Pacto Nocturno · Versión ${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PearlText
+                            )
+                            Text(
+                                text = "Todas las partidas y preferencias se guardan solo en tu dispositivo, sin cuentas ni anuncios.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DustyRoseText
+                            )
                         }
                     }
                 }
@@ -967,6 +999,22 @@ fun ScoreboardModalSheet(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Reiniciar", color = PearlText)
                     }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenPrivacyPolicy()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("scoreboard_privacy_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, VelvetBorder)
+                ) {
+                    Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(18.dp), tint = QuitoGold)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Política de Privacidad", color = PearlText)
                 }
             }
         }
@@ -1183,8 +1231,70 @@ fun UpdateAvailableDialog(
     )
 }
 
+/**
+ * Diálogo transparente de Política de Privacidad y Uso de Datos dentro de la app.
+ * Requisito recomendado para Google Play Console cuando se declara `ACCESS_COARSE_LOCATION`.
+ */
+@Composable
+fun PrivacyPolicyDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PrivacyTip,
+                    contentDescription = null,
+                    tint = QuitoGold
+                )
+                Text("Política de Privacidad")
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "1. Ubicación aproximada (opcional): Si activas el GPS, se consulta tu zona en primer plano únicamente para adaptar la jerga regional de las cartas. Nunca se solicita ubicación en segundo plano ni se almacena historial de coordenadas.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "2. Datos de jugadores y preferencias: Los nombres y puntajes viven únicamente durante la partida activa en tu dispositivo. Tus preferencias (vibración, región elegida y confirmación +18) se guardan de forma local.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "3. Sin cuentas ni rastreo: Pacto Nocturno no vende información, no utiliza SDKs publicitarios ni recopila analíticas personales en servidores propios.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+                Text(
+                    text = "4. Audiencia adulta (+18): Juego exclusivo para mayores de edad con consumo responsable y opción de bebidas sin alcohol.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Entendido", color = QuitoGold)
+            }
+        }
+    )
+}
+
+/** Abre un enlace externo de forma segura en el navegador del sistema sin crashear si la URI es inválida. */
 fun openExternalUrl(context: android.content.Context, url: String) {
-    val safeUri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    val safeUri = runCatching { url.toUri() }.getOrNull() ?: return
     val intent = Intent(Intent.ACTION_VIEW, safeUri).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

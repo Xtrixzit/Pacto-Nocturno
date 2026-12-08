@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.QuitoContentCatalog
 import com.example.data.RegionalProfile
 import com.example.data.RegionalStyleId
@@ -106,6 +107,7 @@ import com.example.ui.components.DieFace
 import com.example.ui.components.EditPlayerDialog
 import com.example.ui.components.ChallengeDeckCardShell
 import com.example.ui.components.ChallengeDeckEmblem
+import com.example.ui.components.PrivacyPolicyDialog
 import com.example.ui.components.RegionStylePickerDialog
 import com.example.ui.components.ScoreboardModalSheet
 import com.example.ui.components.UpdateAvailableDialog
@@ -126,6 +128,14 @@ import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetBurgundy
 import com.example.ui.theme.VelvetWineSurface
 
+/**
+ * Pantalla principal de **Pacto Nocturno**.
+ *
+ * Mantenimiento en caso de fallas de UI / navegación:
+ * - Si el botón "Atrás" del sistema permite escapar de una carta revelada: verificar el
+ *   `BackHandler` para [GameStage.REVEAL_CARD].
+ * - Los `testTag` en botones y tarjetas deben conservarse estables para pruebas Compose/Robolectric.
+ */
 @Composable
 fun ChullaVidaScreen(
     state: ChullaVidaUiState,
@@ -172,7 +182,8 @@ fun ChullaVidaScreen(
     var editingPlayer by remember { mutableStateOf<Player?>(null) }
     var showScoreboardSheet by remember { mutableStateOf(false) }
     var showRegionDialog by remember { mutableStateOf(false) }
-    var hasPromptedLocationPermission by remember { mutableStateOf(false) }
+    var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var hasAutoRequestedLocation by remember { mutableStateOf(false) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -188,29 +199,36 @@ fun ChullaVidaScreen(
         }
     }
 
+    // Política Google Play: solo detectar ubicación en segundo/primer plano automáticamente si el
+    // usuario ya otorgó el permiso antes; nunca lanzar el diálogo del sistema sin acción del usuario.
     LaunchedEffect(state.stage, state.hasLocationPermission, state.preferences.preferredRegionId) {
         if (state.stage == GameStage.DICE_ORDER &&
-            !hasPromptedLocationPermission &&
+            !hasAutoRequestedLocation &&
+            state.hasLocationPermission &&
             state.preferences.preferredRegionId.isBlank()
         ) {
-            hasPromptedLocationPermission = true
-            if (state.hasLocationPermission) {
-                if (state.detectedPlaceLabel == null && !state.isDetectingLocation) {
-                    onDetectLocationByGps()
-                }
-            } else {
-                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            hasAutoRequestedLocation = true
+            if (state.detectedPlaceLabel == null && !state.isDetectingLocation) {
+                onDetectLocationByGps()
             }
         }
     }
 
-    val availableRelease = (state.updateCheckResult as? UpdateCheckResult.UpdateAvailable)?.release
+    val availableRelease = if (BuildConfig.ENABLE_GITHUB_APK_UPDATES) {
+        (state.updateCheckResult as? UpdateCheckResult.UpdateAvailable)?.release
+    } else null
     if (availableRelease != null && !state.updateBannerDismissed) {
         UpdateAvailableDialog(
             release = availableRelease,
             appTitle = state.regionalProfile.displayTitle,
             onDismiss = onDismissUpdateNotice,
             onOpenDownload = { url -> openExternalUrl(context, url) }
+        )
+    }
+
+    if (showPrivacyPolicyDialog) {
+        PrivacyPolicyDialog(
+            onDismiss = { showPrivacyPolicyDialog = false }
         )
     }
 
@@ -258,6 +276,7 @@ fun ChullaVidaScreen(
             onResetScores = onResetScores,
             onSetHaptics = onSetHaptics,
             onOpenTermsAndConsent = onOpenConsentGate,
+            onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true },
             onSaveGithubRepo = onSaveGithubRepo,
             onCheckUpdates = onCheckUpdates,
             onOpenReleaseUrl = { url -> openExternalUrl(context, url) }
@@ -343,7 +362,8 @@ fun ChullaVidaScreen(
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
                                     onEnterGameAfterConsent()
-                                }
+                                },
+                                onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true }
                             )
                         }
                     }
@@ -377,6 +397,7 @@ fun ChullaVidaScreen(
                             RegionalGpsBannerCard(
                                 regionalProfile = state.regionalProfile,
                                 detectedPlaceLabel = state.detectedPlaceLabel,
+                                hasLocationPermission = state.hasLocationPermission,
                                 isDetectingLocation = state.isDetectingLocation,
                                 locationStatusText = state.locationStatusText,
                                 onDetectGps = requestGpsOrDetect,
@@ -1652,6 +1673,7 @@ private fun DeckLegendCard(
 private fun RegionalGpsBannerCard(
     regionalProfile: RegionalProfile,
     detectedPlaceLabel: String?,
+    hasLocationPermission: Boolean,
     isDetectingLocation: Boolean,
     locationStatusText: String?,
     onDetectGps: () -> Unit,
@@ -1687,7 +1709,11 @@ private fun RegionalGpsBannerCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = locationStatusText ?: "Jerga y título adaptados al lugar (${regionalProfile.partyWord}, ${regionalProfile.friendTerm}).",
+                    text = locationStatusText ?: if (hasLocationPermission) {
+                        "Jerga adaptada al lugar (${regionalProfile.partyWord}, ${regionalProfile.friendTerm})."
+                    } else {
+                        "Toca GPS para adaptar la jerga a tu zona (opcional, solo en primer plano)."
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = DustyRoseText,
                     maxLines = 2,

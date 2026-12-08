@@ -56,6 +56,14 @@ data class DetectedLocationResult(
     val fromGps: Boolean
 )
 
+/**
+ * Catálogo de estilos regionales y resolución geográfica para adaptar el juego al lugar del usuario.
+ *
+ * Cadena de resolución (`resolveFromLocation`):
+ * 1. Coincidencia por `countryCode` ISO (`EC`, `CO`, `MX`, `PE`, `AR`/`UY`, `CL`, `ES`) o ciudad/provincia.
+ * 2. Fallback por caja de coordenadas (`resolveByBoundingBox`) si el `Geocoder` no devuelve texto.
+ * 3. Fallback seguro a [RegionalStyleId.GLOBAL] ("Pacto Nocturno").
+ */
 object RegionalCatalog {
 
     private val profiles: Map<RegionalStyleId, RegionalProfile> = mapOf(
@@ -324,6 +332,19 @@ object RegionalCatalog {
     }
 }
 
+/**
+ * Detector ligero de ubicación aproximada (`ACCESS_COARSE_LOCATION` / `NETWORK_PROVIDER`).
+ *
+ * Política Google Play:
+ * - Usa exclusivamente ubicación en primer plano bajo petición o permiso ya concedido.
+ * - Nunca almacena historial de coordenadas ni envía la ubicación a servidores propios.
+ *
+ * Mantenimiento en caso de fallas de GPS:
+ * - Si siempre devuelve `null` en pruebas: verificar que exista proveedor `network` o `gps` activo
+ *   en el dispositivo (`LocationManager.isProviderEnabled`) y timeout de 4.5s en [fetchBestLocation].
+ * - Si solo muestra coordenadas o país genérico: `Geocoder.isPresent()` puede ser `false` en
+ *   dispositivos sin Google Play Services; en ese caso aplica `resolveByBoundingBox`.
+ */
 class AndroidGpsLocationDetector(private val context: Context) {
 
     fun hasLocationPermission(): Boolean {

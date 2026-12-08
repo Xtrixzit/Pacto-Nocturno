@@ -8,95 +8,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class GitHubReleaseInfo(
-    val tagName: String,
-    val title: String,
-    val notes: String,
-    val releasePageUrl: String,
-    val apkDownloadUrl: String?
-) {
-    val preferredOpenUrl: String
-        get() = apkDownloadUrl ?: releasePageUrl
-}
-
-sealed interface UpdateCheckResult {
-    data object NotConfigured : UpdateCheckResult
-    data class UpToDate(val latestVersion: String) : UpdateCheckResult
-    data class UpdateAvailable(val release: GitHubReleaseInfo) : UpdateCheckResult
-    data class Error(val message: String) : UpdateCheckResult
-}
-
-object GitHubRepoSlugParser {
-    private val slugRegex = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-    private val buildNumberRegex = Regex("\\[build:(\\d+)\\]", RegexOption.IGNORE_CASE)
-
-    fun normalize(rawInput: String): String {
-        val trimmed = rawInput.trim().removeSuffix("/")
-        if (trimmed.isEmpty()) return ""
-
-        val cleaned = trimmed
-            .removePrefix("https://github.com/")
-            .removePrefix("http://github.com/")
-            .removePrefix("github.com/")
-            .removeSuffix(".git")
-
-        val parts = cleaned.split("/").filter { it.isNotBlank() }
-        if (parts.size >= 2) {
-            val owner = parts[0].trim()
-            val repo = parts[1].trim().replace(Regex("\\s+"), "-")
-            val candidate = "$owner/$repo"
-            return if (slugRegex.matches(candidate)) candidate else ""
-        }
-        return ""
-    }
-
-    fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean {
-        val remoteParts = parseNumericParts(remoteTag)
-        val currentParts = parseNumericParts(currentVersion)
-        if (remoteParts.isEmpty() || currentParts.isEmpty()) return false
-
-        val maxLen = maxOf(remoteParts.size, currentParts.size)
-        for (i in 0 until maxLen) {
-            val r = remoteParts.getOrElse(i) { 0 }
-            val c = currentParts.getOrElse(i) { 0 }
-            if (r > c) return true
-            if (r < c) return false
-        }
-        return false
-    }
-
-    fun extractBuildNumber(text: String?): Int? {
-        if (text.isNullOrBlank()) return null
-        return buildNumberRegex.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    }
-
-    fun parseNumericParts(version: String): List<Int> {
-        val core = version.trim()
-            .removePrefix("v")
-            .removePrefix("V")
-            .substringBefore("-")
-            .substringBefore("+")
-        return core.split(".")
-            .mapNotNull { segment -> segment.filter { it.isDigit() }.toIntOrNull() }
-    }
-
-    fun extractVersionNameFromGradle(gradleContent: String): String? {
-        val envFallback = Regex("""versionName\s*=.*\?:\s*"([^"]+)"""")
-            .find(gradleContent)?.groupValues?.getOrNull(1)?.trim()
-        if (!envFallback.isNullOrBlank()) return envFallback
-        return Regex("""versionName\s*=\s*"([^"]+)"""")
-            .find(gradleContent)?.groupValues?.getOrNull(1)?.trim()
-    }
-
-    fun extractVersionCodeFromGradle(gradleContent: String): Int? {
-        val envFallback = Regex("""versionCode\s*=.*\?:\s*(\d+)""")
-            .find(gradleContent)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        if (envFallback != null) return envFallback
-        return Regex("""versionCode\s*=\s*(\d+)""")
-            .find(gradleContent)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    }
-}
-
+/**
+ * Comprobador de actualizaciones vía GitHub (SOLO variante `debug` para distribución directa).
+ *
+ * IMPORTANTE — Cumplimiento Google Play Store:
+ * Este archivo vive exclusivamente en `src/debug/` para que las compilaciones `release` (AAB de
+ * Play Store) no contengan enlaces ni lógica de descarga de APKs externos (prohibido por la
+ * política de integridad del sistema / DCL de Google Play).
+ *
+ * Flujo de resolución en 3 niveles:
+ * 1. GitHub Releases (`/repos/{slug}/releases`): detecta versiones mayores o `[build:N]` más alto.
+ * 2. GitHub Tags (`/repos/{slug}/tags`): detecta etiquetas `vX.Y` sin Release publicado.
+ * 3. Fallback directo a rama (`raw.githubusercontent.com/{slug}/{branch}/app/build.gradle.kts` + `Pacto-Nocturno.apk`).
+ *
+ * Mantenimiento ante fallas:
+ * - Si no avisa tras subir cambios: verificar que `versionCode` o `versionName` haya subido en `app/build.gradle.kts`.
+ * - Si hay caché de CDN en `raw.githubusercontent.com`: las consultas incluyen `?cb=<timestamp>` y `Cache-Control: no-cache`.
+ * - Los tiempos de espera están acotados a 12s para no bloquear la UI.
+ */
 class GitHubUpdateChecker(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -161,7 +90,7 @@ class GitHubUpdateChecker(
             lastHttpError = tagsResp.code
         }
 
-        // 3. Revisar archivos directos en la rama principal (push directo sin Release ni Tag, o fallback sin límite de API)
+        // 3. Revisar archivos directos en la rama principal (push directo sin Release ni Tag)
         val branchCandidates = detectCandidateBranches(slug)
         val branchUpdate = checkBranchGradleAndApk(
             slug = slug,
@@ -347,22 +276,19 @@ class GitHubUpdateChecker(
     }
 
     private fun findRawApkDownloadUrl(slug: String, branches: List<String>): String? {
-        val candidateApkNames = listOf("Pacto-Nocturno.apk", "Chulla-Vida.apk")
         for (branch in branches) {
-            for (apkName in candidateApkNames) {
-                val rawCheckUrl = "$rawBaseUrl/$slug/$branch/$apkName?cb=${System.currentTimeMillis()}"
-                val request = Request.Builder()
-                    .url(rawCheckUrl)
-                    .head()
-                    .header("Cache-Control", "no-cache")
-                    .header("User-Agent", "PactoNocturno-Android")
-                    .build()
-                val exists = runCatching {
-                    client.newCall(request).execute().use { it.isSuccessful }
-                }.getOrDefault(false)
-                if (exists) {
-                    return "$webBaseUrl/$slug/raw/$branch/$apkName"
-                }
+            val rawCheckUrl = "$rawBaseUrl/$slug/$branch/Pacto-Nocturno.apk?cb=${System.currentTimeMillis()}"
+            val request = Request.Builder()
+                .url(rawCheckUrl)
+                .head()
+                .header("Cache-Control", "no-cache")
+                .header("User-Agent", "PactoNocturno-Android")
+                .build()
+            val exists = runCatching {
+                client.newCall(request).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+            if (exists) {
+                return "$webBaseUrl/$slug/raw/$branch/Pacto-Nocturno.apk"
             }
         }
         return null

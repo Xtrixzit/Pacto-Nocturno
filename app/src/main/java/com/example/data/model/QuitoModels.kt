@@ -17,6 +17,13 @@ enum class ChallengeTargetGender {
     MASCULINO
 }
 
+/**
+ * Detector automático de género gramatical a partir del primer nombre del jugador.
+ *
+ * Mantenimiento en caso de nombres ambiguos o mal clasificados:
+ * - Añadir el nombre normalizado (minúsculas y sin tildes) a [femaleNames], [maleNames] o [neutralNames].
+ * - Los jugadores también pueden corregir el chip de género manualmente en la sala y en diálogo de edición.
+ */
 object NameGenderDetector {
     private val femaleNames = setOf(
         "abigail", "abril", "adriana", "agustina", "ailyn", "alejandra", "alessandra", "alicia",
@@ -128,6 +135,14 @@ object NameGenderDetector {
     }
 }
 
+/**
+ * Selector ponderado de pareja para retos con dados (`requiresDiceRollPartner = true`).
+ *
+ * Regla de negocio:
+ * Cuando existen jugadores del género opuesto (Hombre <-> Mujer) y también del mismo género/neutro,
+ * asigna **75% de probabilidad** ([OPPOSITE_GENDER_PROBABILITY]) al grupo de género opuesto y
+ * **25%** al resto, evitando partidas repetitivas en mesas mixtas.
+ */
 object ChallengePartnerSelector {
     private const val OPPOSITE_GENDER_PROBABILITY = 0.75
 
@@ -262,6 +277,10 @@ data class QuitoChallenge(
     val requiresPartnerSelection: Boolean = false,
     val requiresDiceRollPartner: Boolean = false
 ) {
+    /**
+     * Construye el texto final de la carta combinando variante de género (`promptFemale` / `promptMale`)
+     * e interpolando las expresiones regionales del perfil activo (`{ZONA}`, `{FIESTA}`, `{TRAGO}`, etc.).
+     */
     fun promptFor(
         gender: PlayerGender,
         profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL)
@@ -302,6 +321,11 @@ data class GamePreferences(
     val roundsPlayed: Int = 0
 )
 
+/**
+ * Calculadora de puntos escalados a la meta elegida (`60`, `100`, `150`, `180` pts).
+ * Mantiene la duración equilibrada (~5 a 11 turnos completados por jugador) sin importar la meta.
+ * Nota: Tomar shots (`declineAndDrinkShots`) siempre suma **0 puntos** por regla oficial del juego.
+ */
 object ChallengePointsCalculator {
     fun pointsFor(
         intensity: ChallengeIntensity,

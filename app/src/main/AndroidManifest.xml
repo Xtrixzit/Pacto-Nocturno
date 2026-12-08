@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Normal (install-time): necesario para Geocoder de red en Android y, en debug, comprobar GitHub -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Runtime (primer plano, opcional): adapta el título y la jerga regional sin ubicación exacta ni segundo plano -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
@@ -17,7 +19,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:theme="@style/Theme.MyApplication">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

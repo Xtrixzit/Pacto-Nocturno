@@ -16,6 +16,9 @@ android {
     applicationId = "com.aistudio.chullareto.qtecmv"
     minSdk = 24
     targetSdk = 36
+    // Para publicar una actualización en Google Play Store o GitHub, incrementar ambos valores:
+    // - versionCode: entero estrictamente creciente en cada subida a Play Console.
+    // - versionName: versión legible mostrada al usuario.
     versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 4
     versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.4"
     val defaultGithubRepo = (System.getenv("APP_GITHUB_REPO") ?: "")
@@ -46,14 +49,20 @@ android {
 
   buildTypes {
     release {
+      // Para optimizar tamaño en Play Store antes de subir el AAB final:
+      // probar con isMinifyEnabled = true y isShrinkResources = true usando keystore de subida.
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      // Política Google Play: deshabilitar comprobación/descarga de APK externos en release.
+      buildConfigField("boolean", "ENABLE_GITHUB_APK_UPDATES", "false")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Habilita comprobación de Pacto-Nocturno.apk en GitHub solo para builds de prueba/debug.
+      buildConfigField("boolean", "ENABLE_GITHUB_APK_UPDATES", "true")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -127,7 +136,8 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
-  implementation(libs.okhttp)
+  // OkHttp se usa únicamente en src/debug para verificar actualizaciones en GitHub.
+  debugImplementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
@@ -177,6 +187,7 @@ val syncRootDebugApk = tasks.register<SyncRootApkTask>("syncRootDebugApk") {
   sourceApk.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
   targetApk.set(rootProject.layout.projectDirectory.file("Pacto-Nocturno.apk"))
   legacyApk.set(rootProject.layout.projectDirectory.file("Chulla-Vida.apk"))
+  outputs.upToDateWhen { legacyApk.orNull?.asFile?.exists() != true }
 }
 
 tasks.matching { it.name == "assembleDebug" }.configureEach {

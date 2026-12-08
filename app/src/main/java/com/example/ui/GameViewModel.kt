@@ -33,6 +33,14 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.random.Random
 
+/**
+ * Etapas de la máquina de estados principal de **Pacto Nocturno**.
+ *
+ * Transiciones válidas:
+ * `AGE_CONSENT_GATE` (solo 1er inicio) -> `HOW_TO_PLAY` -> `DICE_ORDER` <-> `PICK_CARD` -> `REVEAL_CARD` -> `PICK_CARD` / `GAME_FINISHED`.
+ * Regla crítica: en [REVEAL_CARD] el turno queda bloqueado (`BackHandler` y edición deshabilitados)
+ * hasta que el jugador confirme [GameViewModel.completeCardSuccess] o [GameViewModel.declineAndDrinkShots].
+ */
 enum class GameStage {
     AGE_CONSENT_GATE,
     HOW_TO_PLAY,
@@ -42,6 +50,7 @@ enum class GameStage {
     GAME_FINISHED
 }
 
+/** Estado inmutable observado por la UI. */
 data class ChullaVidaUiState(
     val stage: GameStage = GameStage.AGE_CONSENT_GATE,
     val consentAgreement: ConsentAgreement = ConsentAgreement(),
@@ -101,6 +110,16 @@ data class ChullaVidaUiState(
         get() = consentAgreement.isComplete
 }
 
+/**
+ * ViewModel principal de **Pacto Nocturno** (arquitectura MVVM con [StateFlow]).
+ *
+ * Guía rápida de diagnóstico ante fallas:
+ * - **Consentimiento +18 no se salta en reingresos**: revisar [PreferencesRepository.preferencesFlow] y `shouldSkipConsent`.
+ * - **GPS no cambia el título/jerga**: revisar [detectLocationByGps] y [AndroidGpsLocationDetector].
+ * - **Cartas o pareja repetida / género errado**: revisar [drawCardFromDeck], [rollDiceForChallengePartner] y [NameGenderDetector].
+ * - **Puntos / shots mal sumados**: revisar [completeCardSuccess] y [declineAndDrinkShots] (shots siempre dan 0 pts).
+ * - **Actualizador GitHub**: activo solo en variante `debug` (`BuildConfig.ENABLE_GITHUB_APK_UPDATES`); deshabilitado en `release` por políticas de Google Play.
+ */
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferencesRepository = PreferencesRepository(application.applicationContext)
@@ -157,12 +176,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     hasAutoDetectedLocation = true
                     detectLocationByGps()
                 }
-                val effectiveRepo = prefs.githubRepoSlug.ifBlank {
-                    GitHubRepoSlugParser.normalize(BuildConfig.DEFAULT_GITHUB_REPO)
-                }
-                if (!hasAutoCheckedUpdates && effectiveRepo.isNotBlank()) {
-                    hasAutoCheckedUpdates = true
-                    checkForAppUpdates(effectiveRepo)
+                if (BuildConfig.ENABLE_GITHUB_APK_UPDATES) {
+                    val effectiveRepo = prefs.githubRepoSlug.ifBlank {
+                        GitHubRepoSlugParser.normalize(BuildConfig.DEFAULT_GITHUB_REPO)
+                    }
+                    if (!hasAutoCheckedUpdates && effectiveRepo.isNotBlank()) {
+                        hasAutoCheckedUpdates = true
+                        checkForAppUpdates(effectiveRepo)
+                    }
                 }
             }
         }
@@ -889,6 +910,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveGithubRepoAndCheck(rawInput: String) {
+        if (!BuildConfig.ENABLE_GITHUB_APK_UPDATES) return
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
             viewModelScope.launch {
@@ -925,6 +947,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForAppUpdates(repoOverride: String? = null) {
+        if (!BuildConfig.ENABLE_GITHUB_APK_UPDATES) return
         val rawRepo = repoOverride
             ?: _uiState.value.preferences.githubRepoSlug.ifBlank { BuildConfig.DEFAULT_GITHUB_REPO }
         val slug = GitHubRepoSlugParser.normalize(rawRepo)

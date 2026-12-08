@@ -21,6 +21,15 @@ import com.example.ui.screens.ChullaVidaScreen
 import com.example.ui.theme.ChullaVidaTheme
 import com.example.ui.theme.NightObsidian
 
+/**
+ * Actividad principal de **Pacto Nocturno** (punto de entrada único de la app).
+ *
+ * Mantenimiento en caso de fallas:
+ * - Si la barra de estado o navegación se superponen al contenido: revisar [enableEdgeToEdge]
+ *   y `WindowInsets.safeDrawing` en el `Scaffold` de [ChullaVidaApp].
+ * - Toda la lógica de estado y navegación de etapas ([com.example.ui.GameStage]) vive en
+ *   [GameViewModel]; esta clase únicamente conecta callbacks hacia la UI Compose.
+ */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +45,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Contenedor raíz Compose que observa [GameViewModel.uiState] con ciclo de vida seguro. */
 @Composable
 fun ChullaVidaApp(
     viewModel: GameViewModel = viewModel()

@@ -5,6 +5,21 @@ import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ChallengeType
 import com.example.data.model.QuitoChallenge
 
+/**
+ * Catálogo estático de las 80 cartas oficiales de **Pacto Nocturno**.
+ *
+ * Distribución validada por pruebas unitarias (`ExampleUnitTest`):
+ * - **Azul (`SUAVE`)**: 25 cartas · 1 shot.
+ * - **Verde (`INTERMEDIO`)**: 25 cartas · 2 shots.
+ * - **Roja (`PICANTE_18`)**: 30 cartas · 3 a 4 shots (`isAdult18 = true`).
+ *
+ * Mantenimiento al agregar o editar cartas:
+ * 1. Usar únicamente los marcadores soportados por [com.example.data.model.QuitoChallenge.promptFor]:
+ *    `{ZONA}`, `{AUDIO_SALIDA}`, `{ACENTO}`, `{FIESTA}`, `{AMIGO}`, `{TRAGO}`, `{TRAGOS}`.
+ *    Cualquier `{llave}` desconocida hará fallar `regionalCatalogResolvesGpsLocationsAndInterpolatesAll80CardsCleanly`.
+ * 2. Respetar los conteos esperados (25 / 25 / 30 = 80) o actualizar las pruebas unitarias junto al texto de la UI.
+ * 3. Mantener lenguaje libre de marcas externas y evitar textos coercitivos (política Play Store +18).
+ */
 object QuitoContentCatalog {
 
     val suggestedAvatars = listOf("🎲", "🥃", "🔥", "😈", "💘", "🃏", "⚡", "🪩")

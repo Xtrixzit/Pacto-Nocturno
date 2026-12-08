@@ -51,6 +51,10 @@ import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetBurgundy
 import com.example.ui.theme.VelvetWineSurface
 
+/**
+ * Guía rápida de reglas del juego (4 pasos: dados, nivel de carta, carta fija, meta final).
+ * Se muestra automáticamente una vez tras aceptar los términos +18 y puede abrirse luego desde "Guía".
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HowToPlaySection(
