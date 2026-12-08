@@ -19,8 +19,8 @@ android {
     // Para publicar una actualización en Google Play Store o GitHub, incrementar ambos valores:
     // - versionCode: entero estrictamente creciente en cada subida a Play Console.
     // - versionName: versión legible mostrada al usuario.
-    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 4
-    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.4"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 5
+    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.5"
     val defaultGithubRepo = (System.getenv("APP_GITHUB_REPO") ?: "")
       .trim()
       .replace("\"", "")
