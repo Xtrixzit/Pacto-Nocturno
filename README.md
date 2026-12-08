@@ -72,16 +72,11 @@ Para evitar cualquier infracción de derechos de autor, competencia desleal o co
 
 ---
 
-## 4. Instalación y Versiones
+## 4. Instalación en Android desde GitHub
 
-### Para probar en Android desde GitHub (APK Debug)
-El binario **`Pacto-Nocturno.apk`** en la raíz del repositorio corresponde a la compilación `debug` lista para instalar en dispositivos Android:
-- Revisa las instrucciones paso a paso y el sistema de notificación de actualizaciones en [**`GITHUB_ACTUALIZACIONES.md`**](GITHUB_ACTUALIZACIONES.md).
+El archivo **`Pacto-Nocturno.apk`** en la raíz del repositorio es la aplicación compilada y lista para instalar en dispositivos Android:
+- Revisa las instrucciones paso a paso y cómo funcionan las notificaciones de nuevas versiones en [**`GITHUB_ACTUALIZACIONES.md`**](GITHUB_ACTUALIZACIONES.md).
 - *Nota:* Al ser una app nativa de Android (`.apk`), no es instalable directamente en iOS/iPhone; en mesas mixtas se juega compartiendo un dispositivo Android en el centro.
-
-### Para publicación en Google Play Store (Release `.aab`)
-La variante `release` cumple las políticas de Google Play (desactiva por completo el comprobador y descargador de APKs de GitHub, incluye Política de Privacidad visible dentro de la app y solicita ubicación aproximada únicamente en primer plano al presionar `GPS`).
-- Consulta la lista de verificación, firmas, Play Console y guía de diagnóstico ante fallas en [**`MANTENIMIENTO_Y_PLAY_STORE.md`**](MANTENIMIENTO_Y_PLAY_STORE.md).
 
 ---
 
