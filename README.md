@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/pacto-nocturno-banner.svg" alt="Pacto Nocturno — Verdad • Reto • Sin Límites" width="800" />
+</p>
+
 # Pacto Nocturno (+18)
 
 **Juego social nativo para Android** (Kotlin + Jetpack Compose) de dados, 80 cartas originales por niveles de intensidad y adaptación cultural automática de jerga según tu ciudad o país.
