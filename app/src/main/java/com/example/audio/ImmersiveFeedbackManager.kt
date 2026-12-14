@@ -73,14 +73,17 @@ class ImmersiveFeedbackManager(context: Context) {
         soundEnabled: Boolean,
         hapticsEnabled: Boolean
     ) {
-        val isExtreme = card.isAdult18 || card.intensity == ChallengeIntensity.PICANTE_18
+        val isExtremeDare = (card.isAdult18 || card.intensity == ChallengeIntensity.PICANTE_18) &&
+            card.type == com.example.data.model.ChallengeType.RETO
+        val isSpicyAdult = card.isAdult18 || card.intensity == ChallengeIntensity.PICANTE_18 ||
+            card.intensity == ChallengeIntensity.INTERMEDIO
         if (hapticsEnabled) {
             when {
-                isExtreme -> vibratePattern(
+                isExtremeDare -> vibratePattern(
                     timings = longArrayOf(0L, 65L, 65L, 110L, 95L, 70L, 55L, 190L),
                     amplitudes = intArrayOf(0, 155, 0, 235, 0, 195, 0, 255)
                 )
-                card.intensity == ChallengeIntensity.INTERMEDIO -> vibratePattern(
+                isSpicyAdult -> vibratePattern(
                     timings = longArrayOf(0L, 42L, 55L, 82L),
                     amplitudes = intArrayOf(0, 145, 0, 200)
                 )
@@ -92,10 +95,23 @@ class ImmersiveFeedbackManager(context: Context) {
         }
         if (soundEnabled) {
             when {
-                isExtreme -> playPcmAsync { synthesizeExtreme18Sting() }
-                card.intensity == ChallengeIntensity.INTERMEDIO -> playPcmAsync { synthesizeIntermediateChime() }
+                isExtremeDare -> playPcmAsync { synthesizeExtreme18Sting() }
+                isSpicyAdult -> playPcmAsync { synthesizeIntermediateChime() }
                 else -> playPcmAsync { synthesizeMildFlip() }
             }
+        }
+    }
+
+    /** Risa pícara del diablito (`😈`) antes de destapar una carta extrema +18. */
+    fun onExtremeDevilLaugh(soundEnabled: Boolean, hapticsEnabled: Boolean) {
+        if (hapticsEnabled) {
+            vibratePattern(
+                timings = longArrayOf(0L, 42L, 55L, 42L, 55L, 48L, 60L, 75L),
+                amplitudes = intArrayOf(0, 140, 0, 165, 0, 195, 0, 220)
+            )
+        }
+        if (soundEnabled) {
+            playPcmAsync { synthesizeDevilLaugh() }
         }
     }
 
@@ -428,6 +444,31 @@ class ImmersiveFeedbackManager(context: Context) {
             val tailFade = if (i > totalSamples - 400) (totalSamples - i) / 400f else 1f
             val shaped = tanh((s * 1.25f).toDouble()).toFloat() * tailFade
             out[i] = (shaped.coerceIn(-0.98f, 0.98f) * Short.MAX_VALUE * 0.80f).toInt().toShort()
+        }
+        return out
+    }
+
+    /** Risa traviesa staccato ("ja-ja-ja-ja") sintetizada en 540 ms. */
+    private fun synthesizeDevilLaugh(): ShortArray {
+        val totalSamples = (SAMPLE_RATE * 0.54f).toInt()
+        val out = ShortArray(totalSamples)
+        val syllableStarts = floatArrayOf(0.0f, 0.115f, 0.23f, 0.35f)
+        val syllableFreqs = floatArrayOf(355f, 305f, 260f, 215f)
+        for (i in 0 until totalSamples) {
+            val t = i.toFloat() / SAMPLE_RATE
+            var s = 0f
+            for (k in syllableStarts.indices) {
+                val lt = t - syllableStarts[k]
+                if (lt in 0f..0.11f) {
+                    val env = min(1f, lt / 0.012f) * exp(-lt * 22f)
+                    val pitch = syllableFreqs[k] * (1f - 0.18f * (lt / 0.11f))
+                    val fundamental = sin(2f * PI.toFloat() * pitch * lt)
+                    val overtone = 0.45f * sin(2f * PI.toFloat() * (pitch * 2.02f) * lt)
+                    s += (fundamental + overtone) * env
+                }
+            }
+            val shaped = tanh((s * 1.3f).toDouble()).toFloat()
+            out[i] = (shaped.coerceIn(-0.98f, 0.98f) * Short.MAX_VALUE * 0.78f).toInt().toShort()
         }
         return out
     }

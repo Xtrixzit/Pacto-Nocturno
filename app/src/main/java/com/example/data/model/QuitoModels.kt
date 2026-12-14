@@ -207,6 +207,57 @@ object ChallengePartnerSelector {
     }
 }
 
+/**
+ * Selector de cartas por mazo y género del jugador.
+ *
+ * Regla de equilibrio para cartas **+18 (`PICANTE_18`)**:
+ * Mantiene una probabilidad exacta de **50% Pregunta +18** y **50% Reto Extremo +18**,
+ * reciclando de forma independiente las cartas usadas de cada tipo para que el tamaño desigual
+ * de los subconjuntos nunca haga que los retos extremos salgan siempre al agotarse las preguntas.
+ */
+object ChallengeDeckSelector {
+    fun pickChallenge(
+        intensity: ChallengeIntensity,
+        activeGender: PlayerGender,
+        allChallenges: List<QuitoChallenge>,
+        usedCardIds: MutableSet<String>,
+        typeRoll: Double = kotlin.random.Random.nextDouble(),
+        itemPicker: (List<QuitoChallenge>) -> QuitoChallenge? = { it.randomOrNull() }
+    ): QuitoChallenge {
+        val genderCompatiblePool = allChallenges.filter { card ->
+            card.intensity == intensity && when (activeGender) {
+                PlayerGender.FEMENINO -> card.targetGender != ChallengeTargetGender.MASCULINO
+                PlayerGender.MASCULINO -> card.targetGender != ChallengeTargetGender.FEMENINO
+                PlayerGender.NEUTRO -> card.targetGender == ChallengeTargetGender.CUALQUIERA
+            }
+        }
+        val pool = genderCompatiblePool.ifEmpty {
+            allChallenges.filter { it.intensity == intensity }
+        }.ifEmpty { allChallenges }
+
+        val finalSubPool = if (intensity == ChallengeIntensity.PICANTE_18) {
+            val questions = pool.filter { it.type == ChallengeType.PREGUNTA }
+            val dares = pool.filter { it.type == ChallengeType.RETO }
+            if (questions.isNotEmpty() && dares.isNotEmpty()) {
+                if (typeRoll.coerceIn(0.0, 0.999999) < 0.5) questions else dares
+            } else {
+                pool
+            }
+        } else {
+            pool
+        }
+
+        val unused = finalSubPool.filterNot { it.id in usedCardIds }
+        val candidates = unused.ifEmpty {
+            usedCardIds.removeAll(finalSubPool.map { it.id }.toSet())
+            finalSubPool
+        }
+        val drawn = itemPicker(candidates) ?: finalSubPool.first()
+        usedCardIds.add(drawn.id)
+        return drawn
+    }
+}
+
 data class Player(
     val id: String,
     val name: String,

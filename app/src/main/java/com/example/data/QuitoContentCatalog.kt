@@ -6,18 +6,18 @@ import com.example.data.model.ChallengeType
 import com.example.data.model.QuitoChallenge
 
 /**
- * Catálogo estático de las 80 cartas oficiales de **Pacto Nocturno**.
+ * Catálogo estático de las 81 cartas oficiales de **Pacto Nocturno**.
  *
  * Distribución validada por pruebas unitarias (`ExampleUnitTest`):
  * - **Azul (`SUAVE`)**: 25 cartas · 1 shot.
  * - **Verde (`INTERMEDIO`)**: 25 cartas · 2 shots.
- * - **Roja (`PICANTE_18`)**: 30 cartas · 3 a 4 shots (`isAdult18 = true`).
+ * - **Roja (`PICANTE_18`)**: 31 cartas · 3 a 4 shots (`isAdult18 = true`).
  *
  * Mantenimiento al agregar o editar cartas:
  * 1. Usar únicamente los marcadores soportados por [com.example.data.model.QuitoChallenge.promptFor]:
  *    `{ZONA}`, `{AUDIO_SALIDA}`, `{ACENTO}`, `{FIESTA}`, `{AMIGO}`, `{TRAGO}`, `{TRAGOS}`.
  *    Cualquier `{llave}` desconocida hará fallar `regionalCatalogResolvesGpsLocationsAndInterpolatesAll80CardsCleanly`.
- * 2. Respetar los conteos esperados (25 / 25 / 30 = 80) o actualizar las pruebas unitarias junto al texto de la UI.
+ * 2. Respetar los conteos esperados (25 / 25 / 31 = 81) o actualizar las pruebas unitarias junto al texto de la UI.
  * 3. Mantener lenguaje libre de marcas externas y evitar textos coercitivos (política Play Store +18).
  */
 object QuitoContentCatalog {
@@ -472,7 +472,7 @@ object QuitoContentCatalog {
         ),
 
         // =====================================================
-        // CARTA ROJA — PICANTE +18 EXTREMO (30 CARTAS: 12 PREGUNTAS, 18 RETOS • 3-4 SHOTS)
+        // CARTA ROJA — PICANTE +18 EXTREMO (31 CARTAS: 12 PREGUNTAS, 19 RETOS • 3-4 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "ro_1",
@@ -766,6 +766,16 @@ object QuitoContentCatalog {
             type = ChallengeType.RETO,
             intensity = ChallengeIntensity.PICANTE_18,
             prompt = "Tira los dados para elegir pareja: dale besos húmedos subiendo desde el cuello hasta el lóbulo de la oreja con una mordida suave al final durante 5 segundos.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ro_31",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "El Paraíso (+18): tira los dados para elegir pareja. Ambos deben ir 5 minutos a solas a un cuarto o espacio privado donde todo es permitido entre los dos, o toman 4 {TRAGOS} cada uno.",
             shotsPenalty = 4,
             pointsReward = 30,
             isAdult18 = true,

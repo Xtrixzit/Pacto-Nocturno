@@ -70,15 +70,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.RegionalCatalog
 import com.example.data.RegionalProfile
+import com.example.data.RegionalStyleId
 import com.example.data.model.Player
 import com.example.data.model.PunishmentRouletteCatalog
 import com.example.data.model.PunishmentRouletteGeometry
 import com.example.data.model.PunishmentSpinOption
+import com.example.ui.theme.ChullaVidaTheme
 import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DeckRed
@@ -694,6 +698,39 @@ private fun PunishmentOutcomeCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = DustyRoseText,
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Preview(name = "Ruleta de Castigos +18", showBackground = true, backgroundColor = 0xFF0E0509)
+@Composable
+private fun PunishmentRouletteWheelPreview() {
+    val profile = RegionalCatalog.profileFor(RegionalStyleId.QUITO)
+    val options = PunishmentRouletteCatalog.options
+    ChullaVidaTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(NightObsidian)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            InteractivePunishmentWheel(
+                options = options,
+                rotationDegrees = 18f,
+                pointerKickDegrees = 0f,
+                canInteract = true,
+                isSpinning = false,
+                onFlickOrTapSpin = {},
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .aspectRatio(1f)
+            )
+            PunishmentOutcomeCard(
+                option = options.first(),
+                regionalProfile = profile
             )
         }
     }

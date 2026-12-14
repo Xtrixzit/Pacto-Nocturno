@@ -122,6 +122,7 @@ import com.example.ui.components.ChallengeDeckEmblem
 import com.example.ui.components.Extreme18AlertPill
 import com.example.ui.components.Extreme18BackdropEffects
 import com.example.ui.components.Extreme18CardSheenOverlay
+import com.example.ui.components.Extreme18DevilLaughIntro
 import com.example.ui.components.PrivacyPolicyDialog
 import com.example.ui.components.PunishmentRouletteDialog
 import com.example.ui.components.RegionStylePickerDialog
@@ -210,12 +211,34 @@ fun ChullaVidaScreen(
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
     var hasAutoRequestedLocation by remember { mutableStateOf(false) }
     var lastFeedbackCardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastDevilIntroKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var completedDevilIntroKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(state.stage, state.currentCard?.id) {
-        if (state.stage == GameStage.REVEAL_CARD) {
-            val revealed = state.currentCard ?: return@LaunchedEffect
-            val cardKey = "${revealed.id}:${state.activePlayer.id}:${state.preferences.roundsPlayed}"
-            if (lastFeedbackCardKey != cardKey) {
+    val activeRevealCard = if (state.stage == GameStage.REVEAL_CARD) state.currentCard else null
+    val activeRevealKey = activeRevealCard?.let {
+        "${it.id}:${state.activePlayer.id}:${state.preferences.roundsPlayed}"
+    }
+    val isActiveExtremeDare = activeRevealCard?.let {
+        (it.isAdult18 || it.intensity == ChallengeIntensity.PICANTE_18) &&
+            it.type == com.example.data.model.ChallengeType.RETO
+    } == true
+    val showDevilIntro = isActiveExtremeDare && activeRevealKey != null && completedDevilIntroKey != activeRevealKey
+
+    LaunchedEffect(state.stage, activeRevealKey, showDevilIntro) {
+        val revealed = activeRevealCard
+        val cardKey = activeRevealKey
+        if (state.stage == GameStage.REVEAL_CARD && revealed != null && cardKey != null) {
+            if (showDevilIntro) {
+                if (lastDevilIntroKey != cardKey) {
+                    lastDevilIntroKey = cardKey
+                    feedbackManager.onExtremeDevilLaugh(
+                        soundEnabled = state.preferences.soundEnabled,
+                        hapticsEnabled = state.preferences.hapticsEnabled
+                    )
+                }
+                kotlinx.coroutines.delay(1350L)
+                completedDevilIntroKey = cardKey
+            } else if (lastFeedbackCardKey != cardKey) {
                 lastFeedbackCardKey = cardKey
                 feedbackManager.onCardRevealed(
                     card = revealed,
@@ -225,6 +248,8 @@ fun ChullaVidaScreen(
             }
         } else {
             lastFeedbackCardKey = null
+            lastDevilIntroKey = null
+            completedDevilIntroKey = null
         }
     }
 
@@ -905,6 +930,12 @@ fun ChullaVidaScreen(
                                 RevealedCardSection(
                                     card = card,
                                     state = state,
+                                    showDevilIntro = showDevilIntro,
+                                    onSkipDevilIntro = {
+                                        if (activeRevealKey != null) {
+                                            completedDevilIntroKey = activeRevealKey
+                                        }
+                                    },
                                     onRollChallengePartnerDice = {
                                         feedbackManager.onDiceRolled(
                                             soundEnabled = state.preferences.soundEnabled,
@@ -1065,6 +1096,8 @@ private fun InlineAddPlayerCard(
 private fun RevealedCardSection(
     card: QuitoChallenge,
     state: ChullaVidaUiState,
+    showDevilIntro: Boolean = false,
+    onSkipDevilIntro: () -> Unit = {},
     onRollChallengePartnerDice: () -> Unit,
     onSelectPartner: (String) -> Unit,
     onCompleteCardSuccess: () -> Unit,
@@ -1076,12 +1109,19 @@ private fun RevealedCardSection(
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
-            targetState = card,
+            targetState = card to showDevilIntro,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f)) togetherWith fadeOut(tween(150))
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.92f)) togetherWith fadeOut(tween(160))
             },
             label = "revealed_challenge_card_anim"
-        ) { current ->
+        ) { (current, waitingDevil) ->
+            if (waitingDevil) {
+                Extreme18DevilLaughIntro(
+                    playerName = state.activePlayer.name,
+                    isDare = current.type == ChallengeType.RETO,
+                    onSkipToReveal = onSkipDevilIntro
+                )
+            } else {
             val shotWord = if (current.shotsPenalty == 1) {
                 state.regionalProfile.drinkWordSingular
             } else {
@@ -1094,16 +1134,17 @@ private fun RevealedCardSection(
                 targetWinnerScore = state.targetWinnerScore
             )
 
-            val isExtreme18 = current.isAdult18 || current.intensity == ChallengeIntensity.PICANTE_18
+            val isAdult18Card = current.isAdult18 || current.intensity == ChallengeIntensity.PICANTE_18
+            val isExtremeDare = isAdult18Card && current.type == ChallengeType.RETO
             val cardAnimKey = "${current.id}:${state.activePlayer.id}:${state.preferences.roundsPlayed}"
 
             val shakeX = remember(cardAnimKey) { Animatable(0f) }
             val shakeY = remember(cardAnimKey) { Animatable(0f) }
-            val revealScale = remember(cardAnimKey) { Animatable(if (isExtreme18) 0.78f else 1f) }
-            val flipY = remember(cardAnimKey) { Animatable(if (isExtreme18) -76f else 0f) }
+            val revealScale = remember(cardAnimKey) { Animatable(if (isExtremeDare) 0.78f else 1f) }
+            val flipY = remember(cardAnimKey) { Animatable(if (isExtremeDare) -76f else 0f) }
 
-            LaunchedEffect(cardAnimKey, isExtreme18) {
-                if (isExtreme18) {
+            LaunchedEffect(cardAnimKey, isExtremeDare) {
+                if (isExtremeDare) {
                     flipY.animateTo(
                         targetValue = 0f,
                         animationSpec = spring(
@@ -1113,8 +1154,8 @@ private fun RevealedCardSection(
                     )
                 }
             }
-            LaunchedEffect(cardAnimKey, isExtreme18) {
-                if (isExtreme18) {
+            LaunchedEffect(cardAnimKey, isExtremeDare) {
+                if (isExtremeDare) {
                     revealScale.animateTo(
                         targetValue = 1.07f,
                         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
@@ -1128,8 +1169,8 @@ private fun RevealedCardSection(
                     )
                 }
             }
-            LaunchedEffect(cardAnimKey, isExtreme18) {
-                if (isExtreme18) {
+            LaunchedEffect(cardAnimKey, isExtremeDare) {
+                if (isExtremeDare) {
                     kotlinx.coroutines.delay(175L)
                     val tremorOffsets = listOf(
                         -11f to 3f,
@@ -1150,7 +1191,7 @@ private fun RevealedCardSection(
             val infinitePulse = rememberInfiniteTransition(label = "extreme18_card_pulse")
             val emblemPulse by infinitePulse.animateFloat(
                 initialValue = 1f,
-                targetValue = if (isExtreme18) 1.12f else 1f,
+                targetValue = if (isExtremeDare) 1.12f else 1f,
                 animationSpec = infiniteRepeatable(
                     animation = tween(durationMillis = 640, easing = FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
@@ -1162,7 +1203,7 @@ private fun RevealedCardSection(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                if (isExtreme18) {
+                if (isExtremeDare) {
                     Extreme18BackdropEffects(
                         cardKey = cardAnimKey,
                         modifier = Modifier
@@ -1176,9 +1217,9 @@ private fun RevealedCardSection(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (isExtreme18) {
+                    if (isExtremeDare) {
                         Extreme18AlertPill(
-                            isDare = current.type == ChallengeType.RETO
+                            isDare = true
                         )
                     }
 
@@ -1196,7 +1237,7 @@ private fun RevealedCardSection(
                             }
                             .testTag("revealed_challenge_card")
                     ) {
-                        if (isExtreme18) {
+                        if (isAdult18Card) {
                             Extreme18CardSheenOverlay(
                                 cardKey = cardAnimKey,
                                 modifier = Modifier.matchParentSize()
@@ -1407,6 +1448,7 @@ private fun RevealedCardSection(
                     )
                 }
                 }
+            }
             }
         }
     }
@@ -1894,7 +1936,7 @@ private fun DeckLegendCard(
             LegendRow(
                 dotColor = DeckRed,
                 title = "Rojo (Picante +18 • ${picCards.size} cartas)",
-                detail = "${picCards.count { it.type == ChallengeType.PREGUNTA }} preguntas y ${picCards.count { it.type == ChallengeType.RETO }} retos • +$picQ-$picR pts • Si tomas 3-4 ${regionalProfile.drinkWordPlural}: 0 pts"
+                detail = "Probabilidad 50% pregunta / 50% reto extremo (${picCards.count { it.type == ChallengeType.PREGUNTA }} preguntas y ${picCards.count { it.type == ChallengeType.RETO }} retos) • +$picQ-$picR pts • Si tomas 3-4 ${regionalProfile.drinkWordPlural}: 0 pts"
             )
         }
     }

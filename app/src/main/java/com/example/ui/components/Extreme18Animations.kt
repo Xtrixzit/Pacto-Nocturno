@@ -4,17 +4,29 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -38,15 +50,23 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.ChallengeIntensity
+import com.example.ui.theme.ChullaVidaTheme
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DeckRed
+import com.example.ui.theme.DustyRoseText
 import com.example.ui.theme.InkBlack
+import com.example.ui.theme.NightObsidian
 import com.example.ui.theme.PearlText
 import com.example.ui.theme.QuitoGold
 import com.example.ui.theme.RoseContainerDark
 import com.example.ui.theme.RoseGlow
+import com.example.ui.theme.VelvetBurgundy
+import com.example.ui.theme.VelvetWineSurface
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -317,3 +337,288 @@ fun Extreme18AlertPill(
         }
     }
 }
+
+@Preview(name = "Reto Extremo +18 Animado", showBackground = true, backgroundColor = 0xFF0E0509)
+@Composable
+private fun Extreme18RevealPreview() {
+    ChullaVidaTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Extreme18BackdropEffects(
+                cardKey = "preview_18",
+                modifier = Modifier.matchParentSize()
+            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Extreme18AlertPill(isDare = true)
+                ChallengeDeckCardShell(
+                    intensity = ChallengeIntensity.PICANTE_18,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Extreme18CardSheenOverlay(
+                        cardKey = "preview_18",
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "RETO +18",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        ChallengeDeckEmblem(
+                            intensity = ChallengeIntensity.PICANTE_18,
+                            modifier = Modifier.size(84.dp)
+                        )
+                        Text(
+                            text = "Reto extremo +18 con giro 3D, ondas expansivas y chispas.",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Pantalla previa de suspenso (~1.3 s, o tocable para destapar al instante) que muestra un emoji
+ * de diablito (`😈`) riéndose y animándose antes de revelar la carta extrema +18.
+ */
+@Composable
+fun Extreme18DevilLaughIntro(
+    playerName: String,
+    isDare: Boolean,
+    onSkipToReveal: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val popInScale = remember { Animatable(0.45f) }
+    LaunchedEffect(Unit) {
+        popInScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+    }
+
+    val laughTransition = rememberInfiniteTransition(label = "devil_laugh_loop")
+    val laughJumpY by laughTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 480
+                0f at 0
+                -18f at 95
+                3f at 185
+                -14f at 285
+                2f at 375
+                0f at 480
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "devil_jump_y"
+    )
+    val laughTiltZ by laughTransition.animateFloat(
+        initialValue = -10f,
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "devil_tilt_z"
+    )
+    val laughSquash by laughTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "devil_squash"
+    )
+    val bubbleFloat by laughTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "devil_bubble_float"
+    )
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .graphicsLayer {
+                scaleX = popInScale.value
+                scaleY = popInScale.value
+            }
+            .clickable(onClick = onSkipToReveal)
+            .testTag("extreme_18_devil_laugh_intro"),
+        shape = RoundedCornerShape(26.dp),
+        color = VelvetBurgundy,
+        shadowElevation = 14.dp,
+        border = BorderStroke(2.dp, QuitoGold)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            CrimsonPrimary.copy(alpha = 0.45f),
+                            VelvetWineSurface,
+                            NightObsidian
+                        )
+                    )
+                )
+                .padding(horizontal = 24.dp, vertical = 34.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Extreme18AlertPill(isDare = isDare)
+
+                Box(
+                    modifier = Modifier
+                        .size(190.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Anillos de energía detrás del diablito
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    CrimsonPrimary.copy(alpha = 0.55f),
+                                    QuitoGold.copy(alpha = 0.20f),
+                                    Color.Transparent
+                                ),
+                                center = c,
+                                radius = size.minDimension * 0.48f
+                            ),
+                            radius = size.minDimension * 0.48f,
+                            center = c
+                        )
+                        drawCircle(
+                            color = QuitoGold.copy(alpha = 0.55f),
+                            radius = size.minDimension * 0.36f,
+                            center = c,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+
+                    // Globos de risa animándose alrededor
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = QuitoGold,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = 8.dp, y = (16 + bubbleFloat).dp)
+                    ) {
+                        Text(
+                            text = "¡JAJAJA!",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkBlack,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = RoseContainerDark,
+                        border = BorderStroke(1.2.dp, RoseGlow),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-10).dp, y = (24 - bubbleFloat * 0.7f).dp)
+                    ) {
+                        Text(
+                            text = "+18 🔥",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PearlText,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    // Emoji del diablito riéndose y saltando
+                    Text(
+                        text = "😈",
+                        fontSize = 96.sp,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                translationY = laughJumpY.dp.toPx()
+                                rotationZ = laughTiltZ
+                                scaleX = laughSquash
+                                scaleY = 2.08f - laughSquash * 0.96f
+                            }
+                            .testTag("devil_laugh_emoji")
+                    )
+                }
+
+                Text(
+                    text = "¡Prepárate, $playerName!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = PearlText,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "El diablito ya eligió un reto extremo para ti...",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = DustyRoseText,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Destapando carta en un segundo • Toca para abrir ya",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = QuitoGold
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Diablito +18 Riéndose", showBackground = true, backgroundColor = 0xFF0E0509)
+@Composable
+private fun Extreme18DevilLaughPreview() {
+    ChullaVidaTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(NightObsidian)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Extreme18DevilLaughIntro(
+                playerName = "Camila",
+                isDare = true,
+                onSkipToReveal = {}
+            )
+        }
+    }
+}
+

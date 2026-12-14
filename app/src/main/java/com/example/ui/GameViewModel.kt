@@ -13,6 +13,7 @@ import com.example.data.RegionalCatalog
 import com.example.data.RegionalProfile
 import com.example.data.RegionalStyleId
 import com.example.data.UpdateCheckResult
+import com.example.data.model.ChallengeDeckSelector
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
@@ -653,25 +654,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (currentState.stage == GameStage.REVEAL_CARD) return
 
-        val activeGender = currentState.activePlayer.gender
-        val genderCompatiblePool = QuitoContentCatalog.challenges.filter { card ->
-            card.intensity == intensity && when (activeGender) {
-                PlayerGender.FEMENINO -> card.targetGender != ChallengeTargetGender.MASCULINO
-                PlayerGender.MASCULINO -> card.targetGender != ChallengeTargetGender.FEMENINO
-                PlayerGender.NEUTRO -> card.targetGender == ChallengeTargetGender.CUALQUIERA
-            }
-        }
-        val pool = genderCompatiblePool.ifEmpty {
-            QuitoContentCatalog.challenges.filter { it.intensity == intensity }
-        }
-
-        val unused = pool.filterNot { it.id in usedCardIds }
-        val candidates = unused.ifEmpty {
-            usedCardIds.removeAll(pool.map { it.id }.toSet())
-            pool
-        }
-        val drawn = candidates.randomOrNull() ?: QuitoContentCatalog.challenges.first()
-        usedCardIds.add(drawn.id)
+        val drawn = ChallengeDeckSelector.pickChallenge(
+            intensity = intensity,
+            activeGender = currentState.activePlayer.gender,
+            allChallenges = QuitoContentCatalog.challenges,
+            usedCardIds = usedCardIds
+        )
 
         _uiState.update {
             it.copy(

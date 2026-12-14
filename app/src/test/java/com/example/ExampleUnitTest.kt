@@ -6,6 +6,7 @@ import com.example.data.QuitoContentCatalog
 import com.example.data.RegionalCatalog
 import com.example.data.RegionalStyleId
 import com.example.data.UpdateCheckResult
+import com.example.data.model.ChallengeDeckSelector
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
@@ -32,13 +33,13 @@ class ExampleUnitTest {
 
     @Test
     fun catalogHasAllThreeDecksGenderTargetsAndDicePartnerChallenges() {
-        assertEquals(80, QuitoContentCatalog.challenges.size)
+        assertEquals(81, QuitoContentCatalog.challenges.size)
         ChallengeIntensity.entries.forEach { intensity ->
             val list = QuitoContentCatalog.challenges.filter { it.intensity == intensity }
             val expectedCount = when (intensity) {
                 ChallengeIntensity.SUAVE -> 25
                 ChallengeIntensity.INTERMEDIO -> 25
-                ChallengeIntensity.PICANTE_18 -> 30
+                ChallengeIntensity.PICANTE_18 -> 31
             }
             assertEquals("Expected exact count for $intensity", expectedCount, list.size)
             assertTrue(
@@ -67,6 +68,15 @@ class ExampleUnitTest {
         }
         val dicePartnerCards = QuitoContentCatalog.challenges.filter { it.requiresDiceRollPartner }
         assertTrue("Expected at least 10 dice-partner cards", dicePartnerCards.size >= 10)
+        val paradiseCard = QuitoContentCatalog.challenges.firstOrNull { it.id == "ro_31" }
+        assertTrue(
+            "Expected El Paraíso +18 dice-partner card",
+            paradiseCard != null &&
+                paradiseCard.intensity == ChallengeIntensity.PICANTE_18 &&
+                paradiseCard.requiresDiceRollPartner &&
+                paradiseCard.isAdult18 &&
+                "paraíso" in paradiseCard.prompt.lowercase()
+        )
     }
 
     @Test
@@ -348,6 +358,34 @@ class ExampleUnitTest {
                 PunishmentRouletteGeometry.sliceIndexAtTopPointer(ccwTarget, count)
             )
             currentAngle = ccwTarget
+        }
+    }
+
+    @Test
+    fun picante18DeckMaintainsStrict5050ProbabilityAcrossRepeatedDraws() {
+        PlayerGender.entries.forEach { gender ->
+            val usedIds = mutableSetOf<String>()
+            var questionCount = 0
+            var dareCount = 0
+            val totalDraws = 100
+            for (step in 0 until totalDraws) {
+                val roll = (step + 0.5) / totalDraws.toDouble()
+                val drawn = ChallengeDeckSelector.pickChallenge(
+                    intensity = ChallengeIntensity.PICANTE_18,
+                    activeGender = gender,
+                    allChallenges = QuitoContentCatalog.challenges,
+                    usedCardIds = usedIds,
+                    typeRoll = roll,
+                    itemPicker = { it.firstOrNull() }
+                )
+                assertEquals(ChallengeIntensity.PICANTE_18, drawn.intensity)
+                when (drawn.type) {
+                    ChallengeType.PREGUNTA -> questionCount++
+                    ChallengeType.RETO -> dareCount++
+                }
+            }
+            assertEquals("Expected 50% questions for $gender", 50, questionCount)
+            assertEquals("Expected 50% extreme dares for $gender", 50, dareCount)
         }
     }
 }
