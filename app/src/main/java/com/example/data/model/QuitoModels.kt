@@ -312,6 +312,7 @@ data class ConsentAgreement(
 
 data class GamePreferences(
     val hapticsEnabled: Boolean = true,
+    val soundEnabled: Boolean = true,
     val hasAcceptedFirstLaunchConsent: Boolean = false,
     val hasSeenFirstLaunchGuide: Boolean = false,
     val githubRepoSlug: String = "",

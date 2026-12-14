@@ -84,6 +84,7 @@ fun ChullaVidaApp(
             onRemovePlayer = viewModel::removePlayer,
             onResetScores = viewModel::resetScoresAndShots,
             onSetHaptics = viewModel::setHapticsEnabled,
+            onSetSound = viewModel::setSoundEnabled,
             onSaveGithubRepo = viewModel::saveGithubRepoAndCheck,
             onCheckUpdates = { viewModel.checkForAppUpdates() },
             onDismissUpdateNotice = viewModel::dismissUpdateNotice,

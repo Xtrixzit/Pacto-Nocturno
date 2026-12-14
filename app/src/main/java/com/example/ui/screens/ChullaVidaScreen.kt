@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,10 +67,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.audio.ImmersiveFeedbackManager
 import com.example.data.QuitoContentCatalog
 import com.example.data.RegionalProfile
 import com.example.data.RegionalStyleId
@@ -164,6 +168,7 @@ fun ChullaVidaScreen(
     onRemovePlayer: (String) -> Unit,
     onResetScores: () -> Unit,
     onSetHaptics: (Boolean) -> Unit,
+    onSetSound: (Boolean) -> Unit = {},
     onSaveGithubRepo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onDismissUpdateNotice: () -> Unit,
@@ -178,12 +183,34 @@ fun ChullaVidaScreen(
 ) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
+    val feedbackManager = remember(context) { ImmersiveFeedbackManager(context.applicationContext) }
+    DisposableEffect(feedbackManager) {
+        onDispose { feedbackManager.release() }
+    }
     var showAddPlayerDialog by remember { mutableStateOf(false) }
     var editingPlayer by remember { mutableStateOf<Player?>(null) }
     var showScoreboardSheet by remember { mutableStateOf(false) }
     var showRegionDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
     var hasAutoRequestedLocation by remember { mutableStateOf(false) }
+    var lastFeedbackCardKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(state.stage, state.currentCard?.id) {
+        if (state.stage == GameStage.REVEAL_CARD) {
+            val revealed = state.currentCard ?: return@LaunchedEffect
+            val cardKey = "${revealed.id}:${state.activePlayer.id}:${state.preferences.roundsPlayed}"
+            if (lastFeedbackCardKey != cardKey) {
+                lastFeedbackCardKey = cardKey
+                feedbackManager.onCardRevealed(
+                    card = revealed,
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled
+                )
+            }
+        } else {
+            lastFeedbackCardKey = null
+        }
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -275,6 +302,7 @@ fun ChullaVidaScreen(
             onRemovePlayer = onRemovePlayer,
             onResetScores = onResetScores,
             onSetHaptics = onSetHaptics,
+            onSetSound = onSetSound,
             onOpenTermsAndConsent = onOpenConsentGate,
             onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true },
             onSaveGithubRepo = onSaveGithubRepo,
@@ -443,9 +471,10 @@ fun ChullaVidaScreen(
                                 ) {
                                     Button(
                                         onClick = {
-                                            if (state.preferences.hapticsEnabled) {
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
+                                            feedbackManager.onDiceRolled(
+                                                soundEnabled = state.preferences.soundEnabled,
+                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                            )
                                             onRollAllDice()
                                         },
                                         enabled = !state.isRollingDice,
@@ -625,9 +654,10 @@ fun ChullaVidaScreen(
                                                 )
                                                 FilledTonalButton(
                                                     onClick = {
-                                                        if (state.preferences.hapticsEnabled) {
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        }
+                                                        feedbackManager.onDiceRolled(
+                                                            soundEnabled = state.preferences.soundEnabled,
+                                                            hapticsEnabled = state.preferences.hapticsEnabled
+                                                        )
                                                         onRollPlayerDice(player.id)
                                                     },
                                                     enabled = !state.isRollingDice,
@@ -759,8 +789,8 @@ fun ChullaVidaScreen(
                                                     .height(246.dp)
                                                     .graphicsLayer { rotationZ = tilt },
                                                 onClick = {
-                                                    if (state.preferences.hapticsEnabled) {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    if (state.preferences.hapticsEnabled && intensity != ChallengeIntensity.PICANTE_18) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     }
                                                     onDrawCard(intensity)
                                                 }
@@ -777,8 +807,8 @@ fun ChullaVidaScreen(
                                                     .fillMaxWidth()
                                                     .height(198.dp),
                                                 onClick = {
-                                                    if (state.preferences.hapticsEnabled) {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    if (state.preferences.hapticsEnabled && intensity != ChallengeIntensity.PICANTE_18) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     }
                                                     onDrawCard(intensity)
                                                 }
@@ -831,22 +861,25 @@ fun ChullaVidaScreen(
                                     card = card,
                                     state = state,
                                     onRollChallengePartnerDice = {
-                                        if (state.preferences.hapticsEnabled) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
+                                        feedbackManager.onDiceRolled(
+                                            soundEnabled = state.preferences.soundEnabled,
+                                            hapticsEnabled = state.preferences.hapticsEnabled
+                                        )
                                         onRollChallengePartnerDice()
                                     },
                                     onSelectPartner = onSelectPartner,
                                     onCompleteCardSuccess = {
-                                        if (state.preferences.hapticsEnabled) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
+                                        feedbackManager.onCardCompleted(
+                                            soundEnabled = state.preferences.soundEnabled,
+                                            hapticsEnabled = state.preferences.hapticsEnabled
+                                        )
                                         onCompleteCardSuccess()
                                     },
                                     onDeclineAndDrinkShots = {
-                                        if (state.preferences.hapticsEnabled) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
+                                        feedbackManager.onShotsTaken(
+                                            soundEnabled = state.preferences.soundEnabled,
+                                            hapticsEnabled = state.preferences.hapticsEnabled
+                                        )
                                         onDeclineAndDrinkShots()
                                     }
                                 )
@@ -1014,6 +1047,23 @@ private fun RevealedCardSection(
                 targetWinnerScore = state.targetWinnerScore
             )
 
+            val shakeX = remember(current.id) { Animatable(0f) }
+            val revealScale = remember(current.id) { Animatable(1f) }
+            LaunchedEffect(current.id, current.isAdult18) {
+                if (current.isAdult18) {
+                    revealScale.snapTo(1.045f)
+                    revealScale.animateTo(1f, tween(320))
+                }
+            }
+            LaunchedEffect(current.id, current.isAdult18) {
+                if (current.isAdult18) {
+                    val offsets = listOf(-8f, 8f, -6f, 6f, -3f, 3f, 0f)
+                    offsets.forEach { target ->
+                        shakeX.animateTo(target, tween(45))
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier.widthIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1023,6 +1073,11 @@ private fun RevealedCardSection(
                     intensity = current.intensity,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            translationX = shakeX.value
+                            scaleX = revealScale.value
+                            scaleY = revealScale.value
+                        }
                         .testTag("revealed_challenge_card")
                 ) {
                     Column(

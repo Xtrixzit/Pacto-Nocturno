@@ -33,6 +33,7 @@ class PreferencesRepository(private val context: Context) {
 
     private object Keys {
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val CONSENT_ACCEPTED_FIRST_LAUNCH = booleanPreferencesKey("consent_accepted_first_launch")
         val GUIDE_SEEN_FIRST_LAUNCH = booleanPreferencesKey("guide_seen_first_launch")
         val GITHUB_REPO_SLUG = stringPreferencesKey("github_repo_slug")
@@ -45,6 +46,7 @@ class PreferencesRepository(private val context: Context) {
     val preferencesFlow: Flow<GamePreferences> = context.chullaDataStore.data.map { prefs ->
         GamePreferences(
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             hasAcceptedFirstLaunchConsent = prefs[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] ?: false,
             hasSeenFirstLaunchGuide = prefs[Keys.GUIDE_SEEN_FIRST_LAUNCH] ?: false,
             githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG].orEmpty(),
@@ -57,6 +59,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.chullaDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        context.chullaDataStore.edit { it[Keys.SOUND_ENABLED] = enabled }
     }
 
     suspend fun markFirstLaunchConsentAccepted() {

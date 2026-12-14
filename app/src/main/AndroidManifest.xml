@@ -4,6 +4,8 @@
 
     <!-- Normal (install-time): necesario para Geocoder de red en Android y, en debug, comprobar GitHub -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Normal (install-time): vibración háptica inmersiva para dados y retos +18 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Runtime (primer plano, opcional): adapta el título y la jerga regional sin ubicación exacta ni segundo plano -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 

@@ -909,6 +909,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { preferencesRepository.setHapticsEnabled(enabled) }
     }
 
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setSoundEnabled(enabled) }
+    }
+
     fun saveGithubRepoAndCheck(rawInput: String) {
         if (!BuildConfig.ENABLE_GITHUB_APK_UPDATES) return
         val trimmed = rawInput.trim()

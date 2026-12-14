@@ -704,6 +704,7 @@ fun ScoreboardModalSheet(
     onRemovePlayer: (String) -> Unit,
     onResetScores: () -> Unit,
     onSetHaptics: (Boolean) -> Unit,
+    onSetSound: (Boolean) -> Unit = {},
     onOpenTermsAndConsent: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit = {},
     onSaveGithubRepo: (String) -> Unit,
@@ -815,10 +816,22 @@ fun ScoreboardModalSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Vibración al tirar dados o cartas", style = MaterialTheme.typography.bodyLarge, color = PearlText)
+                Text("Vibración inmersiva (+18 y dados)", style = MaterialTheme.typography.bodyLarge, color = PearlText)
                 Switch(
                     checked = state.preferences.hapticsEnabled,
                     onCheckedChange = onSetHaptics
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Efectos de sonido (+18 y dados)", style = MaterialTheme.typography.bodyLarge, color = PearlText)
+                Switch(
+                    checked = state.preferences.soundEnabled,
+                    onCheckedChange = onSetSound
                 )
             }
 

@@ -29,13 +29,23 @@
 1. **Verificación +18 y Consentimiento:** En el primer inicio todos los participantes confirman mayoría de edad (+18), términos y respeto absoluto de límites personales.
 2. **Registro de Mesa y Detección de Género:** Se ingresan los nombres de los jugadores. La app detecta automáticamente el género gramatical (`NameGenderDetector`, editable manualmente) para redactar preguntas con concordancia correcta y equilibrar emparejamientos.
 3. **Dados de Orden:** Cada participante lanza los dados para asignar su número de jugador (`#1`, `#2`, `#3`...) y establecer el orden de turnos.
-4. **Elección de Intensidad (80 Cartas Originales):** En su turno, el jugador elige entre tres mazos:
-   - 🔵 **Azul — Suave** (25 cartas · 1 shot si se rechaza · +10 pts si se cumple).
-   - 🟢 **Verde — Intermedio / Adulto** (25 cartas · 2 shots si se rechaza · +20 pts si se cumple).
-   - 🔴 **Roja — Picante +18** (30 cartas · 3 a 4 shots si se rechaza · +30 pts si se cumple).
+4. **Elección de Intensidad (80 Cartas Originales):** En su turno, el jugador elige entre tres mazos (puntos escalados a la meta; valores para meta de 100 pts):
+   - 🔵 **Azul — Suave** (25 cartas · 1 shot si se rechaza · +10 a 12 pts si se cumple).
+   - 🟢 **Verde — Intermedio / Adulto** (25 cartas · 2 shots si se rechaza · +12 a 16 pts si se cumple).
+   - 🔴 **Roja — Picante +18** (30 cartas · 3 a 4 shots si se rechaza · +17 a 20 pts si se cumple).
 5. **Regla Sin Vuelta Atrás:** Una vez destapada la carta, no se puede retroceder ni cambiar de nivel; se cumple la pregunta/reto (suma puntos) o se toman los shots correspondientes (sin sumar puntos).
 6. **Retos de Pareja con Dados:** Ciertas cartas activan una tirada de dados adicional en mesa para elegir aleatoriamente al compañero del reto (con ponderación configurable del 75% hacia el género opuesto cuando la mesa es mixta).
 7. **Meta y Ganador:** El primer jugador en alcanzar la meta de puntos (100 pts por defecto, ajustable) —o el líder al finalizar manualmente— gana la partida.
+
+### Capturas Reales de la App
+
+| 1. Puerta +18 y Consentimiento | 2. Mesa, Género y Dados | 3. Mazos por Intensidad |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_consentimiento_18.png" alt="Puerta +18 y consentimiento mutuo" width="240" /> | <img src="docs/screenshots/02_mesa_dados.png" alt="Registro de jugadores, GPS regional y dados de orden" width="240" /> | <img src="docs/screenshots/03_selector_cartas.png" alt="Selección entre carta Azul, Verde y Roja +18" width="240" /> |
+
+| 4. Carta Fijada + Dados de Pareja | 5. Podio Final y Tabla |
+| :---: | :---: |
+| <img src="docs/screenshots/04_carta_revelada.png" alt="Carta revelada sin vuelta atrás y dados de pareja" width="240" /> | <img src="docs/screenshots/05_ganador_final.png" alt="Ganador de la partida y tabla final de posiciones" width="240" /> |
 
 ### Regiones y Jergas Soportadas
 Mediante ubicación aproximada opcional (`ACCESS_COARSE_LOCATION`) o selección manual en la cabecera:
