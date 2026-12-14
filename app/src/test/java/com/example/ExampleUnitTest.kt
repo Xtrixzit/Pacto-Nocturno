@@ -15,6 +15,8 @@ import com.example.data.model.ConsentAgreement
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
 import com.example.data.model.PlayerGender
+import com.example.data.model.PunishmentRouletteCatalog
+import com.example.data.model.PunishmentRouletteGeometry
 import com.example.data.model.QuitoRanks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -291,6 +293,61 @@ class ExampleUnitTest {
         } finally {
             runCatching { server.close() }
             serverThread.join(1500)
+        }
+    }
+
+    @Test
+    fun punishmentRouletteCatalogAndGeometryAreAccurate() {
+        val options = PunishmentRouletteCatalog.options
+        assertEquals(8, options.size)
+        assertEquals(8, options.map { it.id }.toSet().size)
+
+        RegionalCatalog.allProfiles.forEach { profile ->
+            options.forEach { opt ->
+                val title = opt.resolvedTitle(profile)
+                val desc = opt.resolvedDescription(profile)
+                assertTrue(opt.wheelShortLabel.isNotBlank())
+                assertTrue(opt.wheelEmoji.isNotBlank())
+                assertTrue(title.isNotBlank())
+                assertTrue(desc.isNotBlank())
+                assertFalse("Unreplaced placeholder in ${opt.id} title: $title", "{" in title || "}" in title)
+                assertFalse("Unreplaced placeholder in ${opt.id} desc: $desc", "{" in desc || "}" in desc)
+            }
+        }
+
+        val count = options.size
+        var currentAngle = 17.5f
+        for (targetIndex in 0 until count) {
+            val cwTarget = PunishmentRouletteGeometry.computeTargetRotation(
+                currentRotation = currentAngle,
+                targetSliceIndex = targetIndex,
+                sliceCount = count,
+                clockwise = true,
+                extraFullSpins = 5,
+                subSliceFraction = 0.5f
+            )
+            assertTrue(cwTarget > currentAngle + 360f * 4f)
+            assertEquals(
+                "Clockwise landing index mismatch for target=$targetIndex",
+                targetIndex,
+                PunishmentRouletteGeometry.sliceIndexAtTopPointer(cwTarget, count)
+            )
+
+            val ccwTarget = PunishmentRouletteGeometry.computeTargetRotation(
+                currentRotation = cwTarget,
+                targetSliceIndex = targetIndex,
+                sliceCount = count,
+                clockwise = false,
+                extraFullSpins = 4,
+                subSliceFraction = 0.35f
+            )
+            assertTrue(ccwTarget < cwTarget - 360f * 3f)
+            assertEquals(
+                "Counter-clockwise landing index mismatch for target=$targetIndex",
+                targetIndex,
+                PunishmentRouletteGeometry.sliceIndexAtTopPointer(ccwTarget, count)
+            )
+            currentAngle = ccwTarget
         }
     }
 }

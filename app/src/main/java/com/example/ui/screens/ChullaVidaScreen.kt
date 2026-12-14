@@ -7,6 +7,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -102,6 +109,7 @@ import com.example.data.model.ChallengeType
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
 import com.example.data.model.PlayerGender
+import com.example.data.model.PunishmentSpinOption
 import com.example.data.model.QuitoChallenge
 import com.example.ui.ChullaVidaUiState
 import com.example.ui.GameStage
@@ -111,7 +119,11 @@ import com.example.ui.components.DieFace
 import com.example.ui.components.EditPlayerDialog
 import com.example.ui.components.ChallengeDeckCardShell
 import com.example.ui.components.ChallengeDeckEmblem
+import com.example.ui.components.Extreme18AlertPill
+import com.example.ui.components.Extreme18BackdropEffects
+import com.example.ui.components.Extreme18CardSheenOverlay
 import com.example.ui.components.PrivacyPolicyDialog
+import com.example.ui.components.PunishmentRouletteDialog
 import com.example.ui.components.RegionStylePickerDialog
 import com.example.ui.components.ScoreboardModalSheet
 import com.example.ui.components.UpdateAvailableDialog
@@ -161,6 +173,10 @@ fun ChullaVidaScreen(
     onSelectPartner: (String) -> Unit,
     onCompleteCardSuccess: () -> Unit,
     onDeclineAndDrinkShots: () -> Unit,
+    onOpenPunishmentRoulette: () -> Unit = {},
+    onDismissPunishmentRoulette: () -> Unit = {},
+    onPunishmentSpinLanded: (PunishmentSpinOption) -> Unit = {},
+    onConfirmPunishment: () -> Unit = {},
     onNextPlayer: () -> Unit,
     onAddPlayer: (String, String, PlayerGender?) -> Unit,
     onEditPlayer: (String, String, PlayerGender) -> Unit,
@@ -308,6 +324,35 @@ fun ChullaVidaScreen(
             onSaveGithubRepo = onSaveGithubRepo,
             onCheckUpdates = onCheckUpdates,
             onOpenReleaseUrl = { url -> openExternalUrl(context, url) }
+        )
+    }
+
+    if (state.showPunishmentRoulette) {
+        PunishmentRouletteDialog(
+            activePlayer = state.activePlayer,
+            regionalProfile = state.regionalProfile,
+            selectedPunishment = state.selectedPunishment,
+            onWheelTick = {
+                feedbackManager.onRouletteTick(
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled
+                )
+            },
+            onSpinLanded = { option ->
+                feedbackManager.onRouletteLanded(
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled
+                )
+                onPunishmentSpinLanded(option)
+            },
+            onConfirmPunishment = {
+                feedbackManager.onCardCompleted(
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled
+                )
+                onConfirmPunishment()
+            },
+            onDismiss = onDismissPunishmentRoulette
         )
     }
 
@@ -881,7 +926,8 @@ fun ChullaVidaScreen(
                                             hapticsEnabled = state.preferences.hapticsEnabled
                                         )
                                         onDeclineAndDrinkShots()
-                                    }
+                                    },
+                                    onOpenPunishmentRoulette = onOpenPunishmentRoulette
                                 )
                             }
                         }
@@ -1022,7 +1068,8 @@ private fun RevealedCardSection(
     onRollChallengePartnerDice: () -> Unit,
     onSelectPartner: (String) -> Unit,
     onCompleteCardSuccess: () -> Unit,
-    onDeclineAndDrinkShots: () -> Unit
+    onDeclineAndDrinkShots: () -> Unit,
+    onOpenPunishmentRoulette: () -> Unit
 ) {
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -1047,112 +1094,196 @@ private fun RevealedCardSection(
                 targetWinnerScore = state.targetWinnerScore
             )
 
-            val shakeX = remember(current.id) { Animatable(0f) }
-            val revealScale = remember(current.id) { Animatable(1f) }
-            LaunchedEffect(current.id, current.isAdult18) {
-                if (current.isAdult18) {
-                    revealScale.snapTo(1.045f)
-                    revealScale.animateTo(1f, tween(320))
+            val isExtreme18 = current.isAdult18 || current.intensity == ChallengeIntensity.PICANTE_18
+            val cardAnimKey = "${current.id}:${state.activePlayer.id}:${state.preferences.roundsPlayed}"
+
+            val shakeX = remember(cardAnimKey) { Animatable(0f) }
+            val shakeY = remember(cardAnimKey) { Animatable(0f) }
+            val revealScale = remember(cardAnimKey) { Animatable(if (isExtreme18) 0.78f else 1f) }
+            val flipY = remember(cardAnimKey) { Animatable(if (isExtreme18) -76f else 0f) }
+
+            LaunchedEffect(cardAnimKey, isExtreme18) {
+                if (isExtreme18) {
+                    flipY.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.62f,
+                            stiffness = 240f
+                        )
+                    )
                 }
             }
-            LaunchedEffect(current.id, current.isAdult18) {
-                if (current.isAdult18) {
-                    val offsets = listOf(-8f, 8f, -6f, 6f, -3f, 3f, 0f)
-                    offsets.forEach { target ->
-                        shakeX.animateTo(target, tween(45))
+            LaunchedEffect(cardAnimKey, isExtreme18) {
+                if (isExtreme18) {
+                    revealScale.animateTo(
+                        targetValue = 1.07f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                    )
+                    revealScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                }
+            }
+            LaunchedEffect(cardAnimKey, isExtreme18) {
+                if (isExtreme18) {
+                    kotlinx.coroutines.delay(175L)
+                    val tremorOffsets = listOf(
+                        -11f to 3f,
+                        11f to -3f,
+                        -8f to 2.5f,
+                        8f to -2.5f,
+                        -4.5f to 1.5f,
+                        4f to -1f,
+                        0f to 0f
+                    )
+                    tremorOffsets.forEach { (tx, ty) ->
+                        shakeX.animateTo(tx, tween(38))
+                        shakeY.snapTo(ty)
                     }
                 }
             }
 
-            Column(
-                modifier = Modifier.widthIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            val infinitePulse = rememberInfiniteTransition(label = "extreme18_card_pulse")
+            val emblemPulse by infinitePulse.animateFloat(
+                initialValue = 1f,
+                targetValue = if (isExtreme18) 1.12f else 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 640, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "extreme18_emblem_scale"
+            )
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                ChallengeDeckCardShell(
-                    intensity = current.intensity,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            translationX = shakeX.value
-                            scaleX = revealScale.value
-                            scaleY = revealScale.value
-                        }
-                        .testTag("revealed_challenge_card")
+                if (isExtreme18) {
+                    Extreme18BackdropEffects(
+                        cardKey = cardAnimKey,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .testTag("extreme_18_backdrop_effects")
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.widthIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
+                    if (isExtreme18) {
+                        Extreme18AlertPill(
+                            isDare = current.type == ChallengeType.RETO
+                        )
+                    }
+
+                    ChallengeDeckCardShell(
+                        intensity = current.intensity,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                            .graphicsLayer {
+                                translationX = shakeX.value
+                                translationY = shakeY.value
+                                scaleX = revealScale.value
+                                scaleY = revealScale.value
+                                rotationY = flipY.value
+                                cameraDistance = 14f * density
+                            }
+                            .testTag("revealed_challenge_card")
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = current.type.label,
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.6.sp
+                        if (isExtreme18) {
+                            Extreme18CardSheenOverlay(
+                                cardKey = cardAnimKey,
+                                modifier = Modifier.matchParentSize()
                             )
-                            if (current.isAdult18) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = QuitoGold
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = current.type.label,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.6.sp
+                                )
+                                if (current.isAdult18) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = QuitoGold,
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = emblemPulse
+                                            scaleY = emblemPulse
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "+18",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = InkBlack,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            ChallengeDeckEmblem(
+                                intensity = current.intensity,
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .graphicsLayer {
+                                        scaleX = emblemPulse
+                                        scaleY = emblemPulse
+                                    }
+                            )
+
+                            Text(
+                                text = resolvedPrompt,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White,
+                                shadowElevation = 2.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocalBar,
+                                        contentDescription = null,
+                                        tint = DeckRed,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "+18",
+                                        text = "Reto o ${current.shotsPenalty} $shotWord",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = InkBlack,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
-
-                        ChallengeDeckEmblem(
-                            intensity = current.intensity,
-                            modifier = Modifier.size(92.dp)
-                        )
-
-                        Text(
-                            text = resolvedPrompt,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.White,
-                            shadowElevation = 2.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocalBar,
-                                    contentDescription = null,
-                                    tint = DeckRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Reto o ${current.shotsPenalty} $shotWord",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = InkBlack,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
-                }
 
                 if (current.requiresDiceRollPartner) {
                     ChallengeDicePartnerCard(
@@ -1230,6 +1361,31 @@ private fun RevealedCardSection(
                     )
                 }
 
+                if (current.isAdult18 || current.intensity == ChallengeIntensity.PICANTE_18) {
+                    OutlinedButton(
+                        onClick = onOpenPunishmentRoulette,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("open_punishment_roulette_button"),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.8.dp, QuitoGold),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = VelvetWineSurface,
+                            contentColor = QuitoGold
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Casino, contentDescription = null, tint = QuitoGold)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ruleta de Castigos / Prenda Rápida (0 pts)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = QuitoGold
+                        )
+                    }
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1241,10 +1397,15 @@ private fun RevealedCardSection(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Carta fijada: cumple el reto o toma los shots para avanzar.",
+                        text = if (current.isAdult18 || current.intensity == ChallengeIntensity.PICANTE_18) {
+                            "Carta +18 fijada: cumple el reto, toma los shots o gira la ruleta de castigos."
+                        } else {
+                            "Carta fijada: cumple el reto o toma los shots para avanzar."
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = DustyRoseText
                     )
+                }
                 }
             }
         }
@@ -1610,6 +1771,16 @@ private fun DeckPickerCard(
     val cardCount = remember(intensity) {
         QuitoContentCatalog.challenges.count { it.intensity == intensity }
     }
+    val deckPulseTransition = rememberInfiniteTransition(label = "deck_picker_18_pulse")
+    val deckEmblemPulse by deckPulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (intensity == ChallengeIntensity.PICANTE_18) 1.09f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 780, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "deck_picker_emblem_scale"
+    )
 
     ChallengeDeckCardShell(
         intensity = intensity,
@@ -1634,7 +1805,12 @@ private fun DeckPickerCard(
 
             ChallengeDeckEmblem(
                 intensity = intensity,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier
+                    .size(56.dp)
+                    .graphicsLayer {
+                        scaleX = deckEmblemPulse
+                        scaleY = deckEmblemPulse
+                    }
             )
 
             Column(

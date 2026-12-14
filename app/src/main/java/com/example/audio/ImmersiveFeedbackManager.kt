@@ -46,6 +46,8 @@ class ImmersiveFeedbackManager(context: Context) {
     private var audioJob: Job? = null
     @Volatile
     private var activeTrack: AudioTrack? = null
+    @Volatile
+    private var lastTickAtMs: Long = 0L
 
     private val vibrator: Vibrator? by lazy {
         runCatching {
@@ -136,6 +138,32 @@ class ImmersiveFeedbackManager(context: Context) {
         }
     }
 
+    /** Clic táctil y sonoro breve cada vez que una división de la ruleta pasa bajo la aguja. */
+    fun onRouletteTick(soundEnabled: Boolean, hapticsEnabled: Boolean) {
+        val now = System.currentTimeMillis()
+        if (now - lastTickAtMs < 40L) return
+        lastTickAtMs = now
+        if (hapticsEnabled) {
+            vibrateOneShot(durationMs = 14L, amplitude = 135)
+        }
+        if (soundEnabled) {
+            playPcmAsync { synthesizeRouletteTick() }
+        }
+    }
+
+    /** Golpe dramático + acorde al detenerse la ruleta en un castigo/prenda rápida. */
+    fun onRouletteLanded(soundEnabled: Boolean, hapticsEnabled: Boolean) {
+        if (hapticsEnabled) {
+            vibratePattern(
+                timings = longArrayOf(0L, 65L, 50L, 125L, 65L, 175L),
+                amplitudes = intArrayOf(0, 185, 0, 235, 0, 255)
+            )
+        }
+        if (soundEnabled) {
+            playPcmAsync { synthesizePunishmentLanded() }
+        }
+    }
+
     fun release() {
         audioJob?.cancel()
         stopActiveTrack()
@@ -158,6 +186,22 @@ class ImmersiveFeedbackManager(context: Context) {
             } else {
                 @Suppress("DEPRECATION")
                 vib.vibrate(timings, -1)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun vibrateOneShot(durationMs: Long, amplitude: Int) {
+        if (isRobolectric) return
+        val vib = vibrator ?: return
+        runCatching {
+            if (!vib.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effAmp = if (vib.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
+                vib.vibrate(VibrationEffect.createOneShot(durationMs, effAmp))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(durationMs)
             }
         }
     }
@@ -345,6 +389,45 @@ class ImmersiveFeedbackManager(context: Context) {
             } else 0f
             val s = (drop * 0.8f + clink).coerceIn(-0.98f, 0.98f)
             out[i] = (s * Short.MAX_VALUE * 0.78f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeRouletteTick(): ShortArray {
+        val totalSamples = (SAMPLE_RATE * 0.022f).toInt()
+        val out = ShortArray(totalSamples)
+        for (i in 0 until totalSamples) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val env = exp(-t * 165f)
+            val click = sin(2f * PI.toFloat() * 1450f * t) * 0.65f +
+                sin(2f * PI.toFloat() * 2350f * t) * 0.35f
+            out[i] = (click * env * Short.MAX_VALUE * 0.55f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizePunishmentLanded(): ShortArray {
+        val totalSamples = (SAMPLE_RATE * 0.48f).toInt()
+        val out = ShortArray(totalSamples)
+        val notes = floatArrayOf(293.66f, 349.23f, 440f, 587.33f)
+        val starts = floatArrayOf(0.0f, 0.055f, 0.11f, 0.17f)
+        for (i in 0 until totalSamples) {
+            val t = i.toFloat() / SAMPLE_RATE
+            var s = 0f
+            if (t < 0.14f) {
+                val thumpEnv = exp(-t * 18f)
+                s += 0.65f * sin(2f * PI.toFloat() * (98f - 40f * (t / 0.14f)) * t) * thumpEnv
+            }
+            for (n in notes.indices) {
+                val lt = t - starts[n]
+                if (lt >= 0f) {
+                    val env = min(1f, lt / 0.01f) * exp(-lt * 7.5f)
+                    s += 0.38f * sin(2f * PI.toFloat() * notes[n] * lt) * env
+                }
+            }
+            val tailFade = if (i > totalSamples - 400) (totalSamples - i) / 400f else 1f
+            val shaped = tanh((s * 1.25f).toDouble()).toFloat() * tailFade
+            out[i] = (shaped.coerceIn(-0.98f, 0.98f) * Short.MAX_VALUE * 0.80f).toInt().toShort()
         }
         return out
     }

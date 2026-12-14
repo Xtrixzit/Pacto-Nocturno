@@ -22,6 +22,7 @@ import com.example.data.model.GamePreferences
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
 import com.example.data.model.PlayerGender
+import com.example.data.model.PunishmentSpinOption
 import com.example.data.model.QuitoChallenge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,6 +69,8 @@ data class ChullaVidaUiState(
     val challengeDiceDie2: Int? = null,
     val challengeDicePartnerId: String? = null,
     val isRollingChallengeDice: Boolean = false,
+    val showPunishmentRoulette: Boolean = false,
+    val selectedPunishment: PunishmentSpinOption? = null,
     val statusBanner: String? = null,
     val preferences: GamePreferences = GamePreferences(),
     val regionalProfile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
@@ -679,6 +682,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 challengeDiceDie2 = null,
                 challengeDicePartnerId = null,
                 isRollingChallengeDice = false,
+                showPunishmentRoulette = false,
+                selectedPunishment = null,
                 statusBanner = null
             )
         }
@@ -795,6 +800,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     challengeDiceDie2 = null,
                     challengeDicePartnerId = null,
                     isRollingChallengeDice = false,
+                    showPunishmentRoulette = false,
+                    selectedPunishment = null,
                     statusBanner = "🏆 ¡$playerName alcanzó la meta de ${state.targetWinnerScore} pts!"
                 )
             } else {
@@ -812,6 +819,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     challengeDiceDie2 = null,
                     challengeDicePartnerId = null,
                     isRollingChallengeDice = false,
+                    showPunishmentRoulette = false,
+                    selectedPunishment = null,
                     statusBanner = "¡Cumplido, $playerName$partnerNote! +$earnedPoints pts. Sigue Jugador #$nextOrder (${nextPlayer.name})."
                 )
             }
@@ -833,7 +842,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 challengeDiceDie1 = null,
                 challengeDiceDie2 = null,
                 challengeDicePartnerId = null,
-                isRollingChallengeDice = false
+                isRollingChallengeDice = false,
+                showPunishmentRoulette = false,
+                selectedPunishment = null
             )
         }
     }
@@ -858,6 +869,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 activePlayerIndex = 0,
                 winnerPlayerId = null,
                 showFinishDisclaimerDialog = false,
+                showPunishmentRoulette = false,
+                selectedPunishment = null,
                 stage = GameStage.DICE_ORDER,
                 statusBanner = "Nueva partida lista. ¡Tiren los dados para asignar números!"
             )
@@ -899,10 +912,89 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 challengeDiceDie2 = null,
                 challengeDicePartnerId = null,
                 isRollingChallengeDice = false,
+                showPunishmentRoulette = false,
+                selectedPunishment = null,
                 statusBanner = "🥃 $playerName toma $shots $shotWord (0 pts). Turno de Jugador #$nextOrder (${nextPlayer.name})."
             )
         }
         viewModelScope.launch { preferencesRepository.incrementShotsServed(shots) }
+    }
+
+    // ---- RULETA INTERACTIVA DE CASTIGOS / PRENDAS RÁPIDAS (+18) ----
+
+    fun openPunishmentRoulette() {
+        val currentState = _uiState.value
+        val card = currentState.currentCard ?: return
+        if (currentState.stage != GameStage.REVEAL_CARD || currentState.players.isEmpty()) return
+        if (!card.isAdult18 && card.intensity != ChallengeIntensity.PICANTE_18) return
+        _uiState.update {
+            it.copy(
+                showPunishmentRoulette = true,
+                selectedPunishment = null
+            )
+        }
+    }
+
+    fun dismissPunishmentRoulette() {
+        val currentState = _uiState.value
+        // Solo se permite cerrar antes de girar; una vez salido un castigo queda fijado.
+        if (currentState.selectedPunishment != null) return
+        _uiState.update { it.copy(showPunishmentRoulette = false) }
+    }
+
+    fun recordPunishmentSpinResult(option: PunishmentSpinOption) {
+        val currentState = _uiState.value
+        if (!currentState.showPunishmentRoulette) return
+        _uiState.update { it.copy(selectedPunishment = option) }
+    }
+
+    fun confirmPunishmentAndAdvanceTurn() {
+        val currentState = _uiState.value
+        val option = currentState.selectedPunishment ?: return
+        if (currentState.players.isEmpty()) return
+
+        val extraShots = option.extraShots.coerceAtLeast(0)
+        val playerName = currentState.activePlayer.name
+        val punishmentTitle = option.resolvedTitle(currentState.regionalProfile)
+
+        _uiState.update { state ->
+            val updatedPlayers = state.players.mapIndexed { idx, p ->
+                if (idx == state.activePlayerIndex) {
+                    p.copy(
+                        shotsTaken = p.shotsTaken + extraShots,
+                        failedRetos = p.failedRetos + 1
+                    )
+                } else p
+            }
+            val nextIdx = (state.activePlayerIndex + 1) % updatedPlayers.size
+            val nextPlayer = updatedPlayers[nextIdx]
+            val nextOrder = nextPlayer.turnOrder ?: (nextIdx + 1)
+            val shotsNote = if (extraShots > 0) {
+                val word = if (extraShots == 1) {
+                    state.regionalProfile.drinkWordSingular
+                } else {
+                    state.regionalProfile.drinkWordPlural
+                }
+                " (+$extraShots $word)"
+            } else ""
+            state.copy(
+                players = updatedPlayers,
+                activePlayerIndex = nextIdx,
+                stage = GameStage.PICK_CARD,
+                currentCard = null,
+                selectedPartnerId = null,
+                challengeDiceDie1 = null,
+                challengeDiceDie2 = null,
+                challengeDicePartnerId = null,
+                isRollingChallengeDice = false,
+                showPunishmentRoulette = false,
+                selectedPunishment = null,
+                statusBanner = "🎡 $playerName cumplió castigo: $punishmentTitle$shotsNote (0 pts). Sigue Jugador #$nextOrder (${nextPlayer.name})."
+            )
+        }
+        if (extraShots > 0) {
+            viewModelScope.launch { preferencesRepository.incrementShotsServed(extraShots) }
+        }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
