@@ -100,7 +100,7 @@ fun Extreme18BackdropEffects(
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "extreme18_embers_loop")
-    val emberPhase by infiniteTransition.animateFloat(
+    val emberPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -109,7 +109,7 @@ fun Extreme18BackdropEffects(
         ),
         label = "ember_cycle"
     )
-    val auraPulse by infiniteTransition.animateFloat(
+    val auraPulseState = infiniteTransition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
@@ -141,6 +141,8 @@ fun Extreme18BackdropEffects(
     }
 
     Canvas(modifier = modifier) {
+        val emberPhase = emberPhaseState.value
+        val auraPulse = auraPulseState.value
         val center = Offset(size.width / 2f, size.height * 0.44f)
         val maxRingRadius = size.minDimension * 0.68f
 
@@ -185,7 +187,8 @@ fun Extreme18BackdropEffects(
         }
 
         // Chispas / brasas ascendentes continuas
-        particles.forEach { p ->
+        for (idx in particles.indices) {
+            val p = particles[idx]
             val progress = (emberPhase * p.speedMultiplier + p.phaseOffset) % 1f
             val y = size.height * (1.02f - 1.08f * progress)
             val sway = sin((progress * 2f * PI + p.phaseOffset * 6f).toDouble()).toFloat() *
@@ -196,16 +199,17 @@ fun Extreme18BackdropEffects(
             val alpha = fadeIn * fadeOut * (0.45f + 0.45f * auraPulse)
             val baseColor = if (p.isGold) QuitoGold else RoseGlow
             val r = p.radiusDp.dp.toPx()
+            val pos = Offset(x, y)
 
             drawCircle(
                 color = baseColor.copy(alpha = alpha * 0.35f),
                 radius = r * 2.1f,
-                center = Offset(x, y)
+                center = pos
             )
             drawCircle(
                 color = baseColor.copy(alpha = alpha),
                 radius = r,
-                center = Offset(x, y)
+                center = pos
             )
         }
     }
@@ -229,7 +233,7 @@ fun Extreme18CardSheenOverlay(
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "extreme18_border_glow")
-    val glowAlpha by infiniteTransition.animateFloat(
+    val glowAlphaState = infiniteTransition.animateFloat(
         initialValue = 0.28f,
         targetValue = 0.88f,
         animationSpec = infiniteRepeatable(
@@ -240,6 +244,7 @@ fun Extreme18CardSheenOverlay(
     )
 
     Canvas(modifier = modifier) {
+        val glowAlpha = glowAlphaState.value
         val corner = CornerRadius(22.dp.toPx(), 22.dp.toPx())
 
         // Borde neón pulsante dorado/carmesí
@@ -289,7 +294,7 @@ fun Extreme18AlertPill(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "extreme18_pill_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScaleState = infiniteTransition.animateFloat(
         initialValue = 0.97f,
         targetValue = 1.045f,
         animationSpec = infiniteRepeatable(
@@ -302,6 +307,7 @@ fun Extreme18AlertPill(
     Surface(
         modifier = modifier
             .graphicsLayer {
+                val pulseScale = pulseScaleState.value
                 scaleX = pulseScale
                 scaleY = pulseScale
             }
@@ -425,7 +431,7 @@ fun Extreme18DevilLaughIntro(
     }
 
     val laughTransition = rememberInfiniteTransition(label = "devil_laugh_loop")
-    val laughJumpY by laughTransition.animateFloat(
+    val laughJumpYState = laughTransition.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
@@ -442,7 +448,7 @@ fun Extreme18DevilLaughIntro(
         ),
         label = "devil_jump_y"
     )
-    val laughTiltZ by laughTransition.animateFloat(
+    val laughTiltZState = laughTransition.animateFloat(
         initialValue = -10f,
         targetValue = 10f,
         animationSpec = infiniteRepeatable(
@@ -451,7 +457,7 @@ fun Extreme18DevilLaughIntro(
         ),
         label = "devil_tilt_z"
     )
-    val laughSquash by laughTransition.animateFloat(
+    val laughSquashState = laughTransition.animateFloat(
         initialValue = 0.96f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
@@ -460,7 +466,7 @@ fun Extreme18DevilLaughIntro(
         ),
         label = "devil_squash"
     )
-    val bubbleFloat by laughTransition.animateFloat(
+    val bubbleFloatState = laughTransition.animateFloat(
         initialValue = 0f,
         targetValue = -10f,
         animationSpec = infiniteRepeatable(
@@ -535,14 +541,17 @@ fun Extreme18DevilLaughIntro(
                         )
                     }
 
-                    // Globos de risa animándose alrededor
+                    // Globos de risa animándose alrededor (GPU graphicsLayer en vez de relayout)
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = QuitoGold,
                         shadowElevation = 4.dp,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .offset(x = 8.dp, y = (16 + bubbleFloat).dp)
+                            .offset(x = 8.dp, y = 16.dp)
+                            .graphicsLayer {
+                                translationY = bubbleFloatState.value.dp.toPx()
+                            }
                     ) {
                         Text(
                             text = "¡JAJAJA!",
@@ -559,7 +568,10 @@ fun Extreme18DevilLaughIntro(
                         border = BorderStroke(1.2.dp, RoseGlow),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .offset(x = (-10).dp, y = (24 - bubbleFloat * 0.7f).dp)
+                            .offset(x = (-10).dp, y = 24.dp)
+                            .graphicsLayer {
+                                translationY = (-bubbleFloatState.value * 0.7f).dp.toPx()
+                            }
                     ) {
                         Text(
                             text = "+18 🔥",
@@ -576,10 +588,11 @@ fun Extreme18DevilLaughIntro(
                         fontSize = 96.sp,
                         modifier = Modifier
                             .graphicsLayer {
-                                translationY = laughJumpY.dp.toPx()
-                                rotationZ = laughTiltZ
-                                scaleX = laughSquash
-                                scaleY = 2.08f - laughSquash * 0.96f
+                                val squash = laughSquashState.value
+                                translationY = laughJumpYState.value.dp.toPx()
+                                rotationZ = laughTiltZState.value
+                                scaleX = squash
+                                scaleY = 2.08f - squash * 0.96f
                             }
                             .testTag("devil_laugh_emoji")
                     )

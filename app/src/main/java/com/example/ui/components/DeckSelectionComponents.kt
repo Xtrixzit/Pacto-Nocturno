@@ -55,7 +55,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RegionalProfile
 import com.example.data.model.ChallengeIntensity
+import com.example.data.model.CouplesFocus
 import com.example.ui.theme.ChullaVidaTheme
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DeckBlue
@@ -115,7 +119,7 @@ fun StackedDeckCardFrame(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = when {
             isSelectedPending -> 1.07f
             isPressed -> 0.94f
@@ -127,7 +131,7 @@ fun StackedDeckCardFrame(
         ),
         label = "deck_press_scale"
     )
-    val pressLiftY by animateFloatAsState(
+    val pressLiftYState = animateFloatAsState(
         targetValue = when {
             isSelectedPending -> -10f
             isPressed -> 4f
@@ -143,26 +147,31 @@ fun StackedDeckCardFrame(
         ChallengeIntensity.PICANTE_18 -> DeckRed to DeckRedDark
     }
 
-    val shimmerTransition = rememberInfiniteTransition(label = "deck_shimmer_loop")
-    val shimmerPhase by shimmerTransition.animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (intensity == ChallengeIntensity.PICANTE_18) 2600 else 3600,
-                delayMillis = intensity.ordinal * 450,
-                easing = FastOutSlowInEasing
+    val shimmerPhaseState: State<Float> = if (intensity != ChallengeIntensity.SUAVE) {
+        val shimmerTransition = rememberInfiniteTransition(label = "deck_shimmer_loop")
+        shimmerTransition.animateFloat(
+            initialValue = -0.6f,
+            targetValue = 1.9f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (intensity == ChallengeIntensity.PICANTE_18) 2600 else 3600,
+                    delayMillis = intensity.ordinal * 450,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Restart
             ),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "deck_shimmer_phase"
-    )
+            label = "deck_shimmer_phase"
+        )
+    } else {
+        remember { mutableFloatStateOf(-1f) }
+    }
 
     Box(
         modifier = modifier.graphicsLayer {
-            scaleX = pressScale
-            scaleY = pressScale
-            translationY = pressLiftY.dp.toPx()
+            val sc = pressScaleState.value
+            scaleX = sc
+            scaleY = sc
+            translationY = pressLiftYState.value.dp.toPx()
         }
     ) {
         // Carta trasera #2 (fondo del mazo)
@@ -232,6 +241,7 @@ fun StackedDeckCardFrame(
                     )
 
                     // Destello sutil diagonal que invita a abrir Verde y Roja
+                    val shimmerPhase = shimmerPhaseState.value
                     if (intensity != ChallengeIntensity.SUAVE && shimmerPhase in -0.5f..1.6f) {
                         val bandX = size.width * shimmerPhase
                         val bandW = size.width * 0.45f
@@ -281,9 +291,8 @@ fun DeckSelectionAnimationOverlay(
         onAnimationFinished()
     }
 
-    val p = progress.value
     val deckTitle = when {
-        isCouplesMode && intensity == ChallengeIntensity.SUAVE -> "COMPLICIDAD"
+        isCouplesMode && intensity == ChallengeIntensity.SUAVE -> "CONOCERSE"
         isCouplesMode && intensity == ChallengeIntensity.INTERMEDIO -> "SEDUCCIÓN"
         isCouplesMode -> "PASIÓN +18"
         intensity == ChallengeIntensity.SUAVE -> "SUAVE"
@@ -296,15 +305,15 @@ fun DeckSelectionAnimationOverlay(
         ChallengeIntensity.PICANTE_18 -> DeckRed to DeckRedDark
     }
 
-    // Fases suaves de la secuencia
-    val fanProgress = sin((p / 0.65f).coerceIn(0f, 1f) * PI).toFloat()
-    val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
-    val flipProgress = ((p - 0.74f) / 0.26f).coerceIn(0f, 1f)
-
-    val phaseText = when {
-        p < 0.35f -> "Barajando mazo $deckTitle..."
-        p < 0.75f -> "Eligiendo carta para $playerName..."
-        else -> "¡Carta fijada! Destapando..."
+    val phaseText by remember(deckTitle, playerName, progress) {
+        derivedStateOf {
+            val p = progress.value
+            when {
+                p < 0.35f -> "Barajando mazo $deckTitle..."
+                p < 0.75f -> "Eligiendo carta para $playerName..."
+                else -> "¡Carta fijada! Destapando..."
+            }
+        }
     }
 
     Box(
@@ -357,6 +366,11 @@ fun DeckSelectionAnimationOverlay(
             ) {
                 // Foco luminoso y chispas giratorias detrás del abanico
                 Canvas(modifier = Modifier.matchParentSize()) {
+                    val p = progress.value
+                    val fanProgress = sin((p / 0.65f).coerceIn(0f, 1f) * PI).toFloat()
+                    val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
+                    val flipProgress = ((p - 0.74f) / 0.26f).coerceIn(0f, 1f)
+
                     val center = Offset(size.width / 2f, size.height / 2f)
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -374,27 +388,32 @@ fun DeckSelectionAnimationOverlay(
 
                     val sparkCount = 8
                     val orbitR = size.minDimension * (0.35f + 0.12f * fanProgress)
+                    val bigR = 4.dp.toPx()
+                    val smallR = 2.8.dp.toPx()
                     for (k in 0 until sparkCount) {
                         val angle = (k * (2f * PI / sparkCount)) + p * 3.4f
                         val sx = center.x + cos(angle).toFloat() * orbitR
                         val sy = center.y + sin(angle).toFloat() * orbitR
                         drawCircle(
                             color = (if (k % 2 == 0) QuitoGold else accentColor).copy(alpha = 0.72f * (1f - flipProgress * 0.6f)),
-                            radius = if (k % 2 == 0) 4.dp.toPx() else 2.8.dp.toPx(),
+                            radius = if (k % 2 == 0) bigR else smallR,
                             center = Offset(sx, sy)
                         )
                     }
                 }
 
                 // 3 cartas secundarias abriéndose en abanico
-                val fanAngles = listOf(-19f, -6.5f, 16f)
-                val fanOffsetsX = listOf(-46f, -18f, 42f)
-                val fanOffsetsY = listOf(14f, 5f, 12f)
+                val fanAngles = remember { listOf(-19f, -6.5f, 16f) }
+                val fanOffsetsX = remember { listOf(-46f, -18f, 42f) }
+                val fanOffsetsY = remember { listOf(14f, 5f, 12f) }
                 fanAngles.forEachIndexed { idx, maxAngle ->
                     Surface(
                         modifier = Modifier
                             .size(width = 136.dp, height = 196.dp)
                             .graphicsLayer {
+                                val p = progress.value
+                                val fanProgress = sin((p / 0.65f).coerceIn(0f, 1f) * PI).toFloat()
+                                val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
                                 rotationZ = maxAngle * fanProgress
                                 translationX = (fanOffsetsX[idx] * fanProgress).dp.toPx()
                                 translationY = (fanOffsetsY[idx] * fanProgress + liftProgress * 18f).dp.toPx()
@@ -429,6 +448,9 @@ fun DeckSelectionAnimationOverlay(
                     modifier = Modifier
                         .size(width = 152.dp, height = 216.dp)
                         .graphicsLayer {
+                            val p = progress.value
+                            val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
+                            val flipProgress = ((p - 0.74f) / 0.26f).coerceIn(0f, 1f)
                             translationY = (-36f * liftProgress).dp.toPx()
                             rotationZ = 4f * sin(p * PI.toFloat())
                             rotationY = 88f * flipProgress
@@ -490,6 +512,7 @@ fun DeckSelectionAnimationOverlay(
 @Composable
 fun QuickTurnInstructionsCard(
     isCouplesMode: Boolean,
+    couplesFocus: CouplesFocus = CouplesFocus.MIXTO,
     onOpenFullInstructions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -582,7 +605,7 @@ fun QuickTurnInstructionsCard(
                     QuickRuleBullet(
                         emoji = "🃏",
                         text = if (isCouplesMode) {
-                            "Elige Complicidad (1 shot), Seducción (2 shots) o Pasión +18 (3-4 shots) para jugar a solas."
+                            "Enfoque activo (${couplesFocus.label}): Azul para conocerse a fondo (1 shot), Verde de seducción y novedad (2 shots) y Roja Pasión +18 (3-4 shots)."
                         } else {
                             "Azul rompe el hielo (1 shot), Verde sube con Picardía y confesiones sin filtro (2 shots) y Roja +18 mezcla 50% preguntas y 50% retos extremos."
                         }
@@ -630,6 +653,7 @@ private fun QuickRuleBullet(
 fun QuickInstructionsDialog(
     regionalProfile: RegionalProfile,
     isCouplesMode: Boolean,
+    couplesFocus: CouplesFocus = CouplesFocus.MIXTO,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -662,9 +686,9 @@ fun QuickInstructionsDialog(
             ) {
                 InstructionModalBlock(
                     icon = Icons.Rounded.AutoAwesome,
-                    title = if (isCouplesMode) "Modo Parejas 💘 (2 jugadores)" else "Modo Fiesta 🔥 (${regionalProfile.styleBadge})",
+                    title = if (isCouplesMode) "Modo Parejas 💘 • ${couplesFocus.label}" else "Modo Fiesta 🔥 (${regionalProfile.styleBadge})",
                     body = if (isCouplesMode) {
-                        "Todas las cartas están adaptadas con el nombre de tu pareja para jugar a solas con 3 niveles progresivos."
+                        "Diseñado para 2 personas: tanto si quieren atreverse a conocerse mejor antes de ser pareja como si ya lo son y buscan probar cosas nuevas y reforzar la relación."
                     } else {
                         "Partida grupal con detección automática de género y jerga local (${regionalProfile.defaultPlaceLabel})."
                     }
@@ -673,8 +697,8 @@ fun QuickInstructionsDialog(
                     icon = Icons.Rounded.Style,
                     title = "Los 3 Mazos de Intensidad",
                     body = if (isCouplesMode) {
-                        "• Azul (Complicidad · 1 shot): Preguntas cómplices y caricias suaves.\n" +
-                            "• Verde (Seducción · 2 shots): Deseos confesados, cercanía y tensión.\n" +
+                        "• Azul (Para conocerse · 1 shot): Preguntas profundas, límites y conexión real.\n" +
+                            "• Verde (Seducción · 2 shots): Química, cercanía y dinámicas nuevas.\n" +
                             "• Roja (Pasión +18 · 3-4 shots): 50% preguntas sin censura y 50% retos ardientes."
                     } else {
                         "• Azul (Suave · 1 shot): Ideal para romper el hielo y calentar la mesa.\n" +

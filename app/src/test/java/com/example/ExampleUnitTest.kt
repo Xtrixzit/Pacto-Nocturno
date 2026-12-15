@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.NocturnalAudioSynthesizer
 import com.example.data.CouplesContentCatalog
 import com.example.data.GitHubRepoSlugParser
 import com.example.data.GitHubUpdateChecker
@@ -14,6 +15,8 @@ import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ChallengeType
 import com.example.data.model.ConsentAgreement
+import com.example.data.model.CouplesCardScope
+import com.example.data.model.CouplesFocus
 import com.example.data.model.GameMode
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
@@ -121,16 +124,40 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun consentAgreementRequiresAllThreeConfirmations() {
+    fun consentAgreementRequiresAllFourConfirmationsAndBlocksMinors() {
         assertFalse(ConsentAgreement().isComplete)
-        assertFalse(ConsentAgreement(allPlayersOver18 = true, termsAccepted = true).isComplete)
-        assertTrue(
+        assertFalse(
             ConsentAgreement(
                 allPlayersOver18 = true,
                 termsAccepted = true,
                 mutualConsentConfirmed = true
             ).isComplete
         )
+        assertTrue(
+            ConsentAgreement(
+                allPlayersOver18 = true,
+                termsAccepted = true,
+                privacyPolicyAccepted = true,
+                mutualConsentConfirmed = true
+            ).isComplete
+        )
+        assertFalse(
+            ConsentAgreement(
+                allPlayersOver18 = true,
+                termsAccepted = true,
+                privacyPolicyAccepted = true,
+                mutualConsentConfirmed = true,
+                isMinorBlocked = true
+            ).isComplete
+        )
+
+        val minorYear = ConsentAgreement(birthYearInput = "2012")
+        assertTrue(minorYear.isUnderageBirthYear(referenceYear = 2026))
+        assertFalse(minorYear.isAdultBirthYear(referenceYear = 2026))
+
+        val adultYear = ConsentAgreement(birthYearInput = "1998")
+        assertFalse(adultYear.isUnderageBirthYear(referenceYear = 2026))
+        assertTrue(adultYear.isAdultBirthYear(referenceYear = 2026))
     }
 
     @Test
@@ -397,14 +424,22 @@ class ExampleUnitTest {
 
     @Test
     fun couplesCatalogAndRouletteAreCompleteAndCoupleExclusive() {
-        assertEquals(72, CouplesContentCatalog.challenges.size)
-        assertEquals(72, CouplesContentCatalog.challenges.map { it.id }.toSet().size)
+        assertEquals(90, CouplesContentCatalog.challenges.size)
+        assertEquals(90, CouplesContentCatalog.challenges.map { it.id }.toSet().size)
 
         ChallengeIntensity.entries.forEach { intensity ->
             val list = CouplesContentCatalog.challenges.filter { it.intensity == intensity }
-            assertEquals("Expected 24 couples cards for $intensity", 24, list.size)
-            assertEquals(12, list.count { it.type == ChallengeType.PREGUNTA })
-            assertEquals(12, list.count { it.type == ChallengeType.RETO })
+            assertEquals("Expected 30 couples cards for $intensity", 30, list.size)
+            assertEquals(15, list.count { it.type == ChallengeType.PREGUNTA })
+            assertEquals(15, list.count { it.type == ChallengeType.RETO })
+
+            // Verify equal representation across Universal, Pre-Pareja, and Pareja Estable
+            CouplesCardScope.entries.forEach { scope ->
+                val scoped = list.filter { it.couplesScope == scope }
+                assertEquals("Expected 10 cards in $intensity for scope $scope", 10, scoped.size)
+                assertEquals(5, scoped.count { it.type == ChallengeType.PREGUNTA })
+                assertEquals(5, scoped.count { it.type == ChallengeType.RETO })
+            }
 
             list.forEach { card ->
                 assertFalse("Couples card ${card.id} should not require dice partner roll", card.requiresDiceRollPartner)
@@ -424,6 +459,40 @@ class ExampleUnitTest {
             }
         }
 
+        // Verify filtered pools per CouplesFocus remain balanced
+        assertEquals(90, CouplesContentCatalog.challengesFor(CouplesFocus.MIXTO).size)
+        assertEquals(60, CouplesContentCatalog.challengesFor(CouplesFocus.CONOCIENDOSE).size)
+        assertEquals(60, CouplesContentCatalog.challengesFor(CouplesFocus.YA_PAREJA).size)
+        CouplesFocus.entries.forEach { focus ->
+            val filtered = CouplesContentCatalog.challengesFor(focus)
+            val expectedPerIntensity = if (focus == CouplesFocus.MIXTO) 30 else 20
+            ChallengeIntensity.entries.forEach { intensity ->
+                val subset = filtered.filter { it.intensity == intensity }
+                assertEquals(expectedPerIntensity, subset.size)
+                assertEquals(expectedPerIntensity / 2, subset.count { it.type == ChallengeType.PREGUNTA })
+                assertEquals(expectedPerIntensity / 2, subset.count { it.type == ChallengeType.RETO })
+            }
+
+            // Strict 50/50 check for Couples +18 deck in every CouplesFocus
+            val usedCouples = mutableSetOf<String>()
+            var qCount = 0
+            var rCount = 0
+            for (step in 0 until 60) {
+                val roll = (step + 0.5) / 60.0
+                val drawn = ChallengeDeckSelector.pickChallenge(
+                    intensity = ChallengeIntensity.PICANTE_18,
+                    activeGender = PlayerGender.FEMENINO,
+                    allChallenges = filtered,
+                    usedCardIds = usedCouples,
+                    typeRoll = roll,
+                    itemPicker = { it.firstOrNull() }
+                )
+                if (drawn.type == ChallengeType.PREGUNTA) qCount++ else rCount++
+            }
+            assertEquals("Expected 30 questions for $focus", 30, qCount)
+            assertEquals("Expected 30 dares for $focus", 30, rCount)
+        }
+
         val couplesRoulette = PunishmentRouletteCatalog.optionsFor(GameMode.PAREJAS)
         assertEquals(8, couplesRoulette.size)
         assertEquals(8, couplesRoulette.map { it.id }.toSet().size)
@@ -436,24 +505,50 @@ class ExampleUnitTest {
                 assertTrue(title.isNotBlank() && desc.isNotBlank())
             }
         }
+    }
 
-        // Strict 50/50 check for Couples +18 deck as well
-        val usedCouples = mutableSetOf<String>()
-        var qCount = 0
-        var rCount = 0
-        for (step in 0 until 60) {
-            val roll = (step + 0.5) / 60.0
-            val drawn = ChallengeDeckSelector.pickChallenge(
-                intensity = ChallengeIntensity.PICANTE_18,
-                activeGender = PlayerGender.FEMENINO,
-                allChallenges = CouplesContentCatalog.challenges,
-                usedCardIds = usedCouples,
-                typeRoll = roll,
-                itemPicker = { it.firstOrNull() }
-            )
-            if (drawn.type == ChallengeType.PREGUNTA) qCount++ else rCount++
+    @Test
+    fun nocturnalAudioSynthesizerGeneratesDistinctBoundedWaveformsForAllDiceAndCardActions() {
+        val waveforms = linkedMapOf(
+            "dice_start_table" to NocturnalAudioSynthesizer.synthesizeMysticDiceStart(isPartnerDice = false),
+            "dice_start_partner" to NocturnalAudioSynthesizer.synthesizeMysticDiceStart(isPartnerDice = true),
+            "dice_tick_0" to NocturnalAudioSynthesizer.synthesizeMysticDiceTick(stepSeed = 0, isPartnerDice = false),
+            "dice_tick_partner" to NocturnalAudioSynthesizer.synthesizeMysticDiceTick(stepSeed = 2, isPartnerDice = true),
+            "dice_land_single" to NocturnalAudioSynthesizer.synthesizeMysticDiceLand(isPartnerDice = false, allPlayersReady = false),
+            "dice_land_all_ready" to NocturnalAudioSynthesizer.synthesizeMysticDiceLand(isPartnerDice = false, allPlayersReady = true),
+            "dice_land_partner" to NocturnalAudioSynthesizer.synthesizeMysticDiceLand(isPartnerDice = true, allPlayersReady = true),
+            "dice_cleared" to NocturnalAudioSynthesizer.synthesizeDiceCleared(),
+            "shuffle_suave" to NocturnalAudioSynthesizer.synthesizeDeckShuffle(ChallengeIntensity.SUAVE, isCouplesMode = false),
+            "shuffle_intermedio" to NocturnalAudioSynthesizer.synthesizeDeckShuffle(ChallengeIntensity.INTERMEDIO, isCouplesMode = false),
+            "shuffle_picante" to NocturnalAudioSynthesizer.synthesizeDeckShuffle(ChallengeIntensity.PICANTE_18, isCouplesMode = false),
+            "shuffle_parejas" to NocturnalAudioSynthesizer.synthesizeDeckShuffle(ChallengeIntensity.SUAVE, isCouplesMode = true),
+            "reveal_suave_q" to NocturnalAudioSynthesizer.synthesizeMysticMildReveal(isDare = false, isCouplesMode = false),
+            "reveal_suave_r" to NocturnalAudioSynthesizer.synthesizeMysticMildReveal(isDare = true, isCouplesMode = false),
+            "reveal_inter_r" to NocturnalAudioSynthesizer.synthesizeMysticIntermediateReveal(isDare = true, isCouplesMode = false),
+            "reveal_18_q" to NocturnalAudioSynthesizer.synthesizeExtreme18QuestionSting(isCouplesMode = false),
+            "reveal_18_r" to NocturnalAudioSynthesizer.synthesizeExtreme18Sting(),
+            "devil_laugh" to NocturnalAudioSynthesizer.synthesizeDevilLaugh(),
+            "partner_bond" to NocturnalAudioSynthesizer.synthesizePartnerBond(),
+            "card_complete_18" to NocturnalAudioSynthesizer.synthesizeSuccessArpeggio(ChallengeIntensity.PICANTE_18, isCouplesMode = false),
+            "shots_taken" to NocturnalAudioSynthesizer.synthesizeShotsThud(shotsCount = 3),
+            "turn_skipped" to NocturnalAudioSynthesizer.synthesizeTurnSkipped(),
+            "roulette_open" to NocturnalAudioSynthesizer.synthesizeRouletteOpen(),
+            "roulette_tick" to NocturnalAudioSynthesizer.synthesizeRouletteTick(),
+            "roulette_land" to NocturnalAudioSynthesizer.synthesizePunishmentLanded(),
+            "victory" to NocturnalAudioSynthesizer.synthesizeVictoryFanfare(),
+            "menu_tap" to NocturnalAudioSynthesizer.synthesizeMenuTap()
+        )
+
+        waveforms.forEach { (name, samples) ->
+            assertTrue("Expected non-empty PCM buffer for $name", samples.size >= 800)
+            val peak = samples.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue("Expected audible peak for $name, got $peak", peak in 1200..Short.MAX_VALUE.toInt())
         }
-        assertEquals(30, qCount)
-        assertEquals(30, rCount)
+
+        // Verify card reveal and dice phases produce genuinely distinct acoustic signatures
+        assertFalse(waveforms.getValue("reveal_18_q").contentEquals(waveforms.getValue("reveal_inter_r")))
+        assertFalse(waveforms.getValue("reveal_18_r").contentEquals(waveforms.getValue("reveal_18_q")))
+        assertFalse(waveforms.getValue("dice_land_partner").contentEquals(waveforms.getValue("dice_land_single")))
+        assertFalse(waveforms.getValue("shuffle_picante").contentEquals(waveforms.getValue("shuffle_suave")))
     }
 }

@@ -30,8 +30,52 @@ enum class GameMode(
     PAREJAS(
         label = "Modo Parejas",
         badge = "💘 PAREJAS",
-        subtitle = "Exclusivo 2 jugadores • 72 cartas íntimas"
+        subtitle = "Para 2 • Conocerse o reforzar relación"
     )
+}
+
+/**
+ * Enfoque de la sesión en **Modo Parejas**:
+ * - [MIXTO]: combina cartas para atreverse a conocerse antes de ser pareja y cartas para parejas que buscan novedad.
+ * - [CONOCIENDOSE]: pensado para quienes se atreven a conocerse a fondo antes de formalizar.
+ * - [YA_PAREJA]: pensado para parejas que quieren probar cosas nuevas y reforzar su relación.
+ */
+enum class CouplesFocus(
+    val label: String,
+    val badge: String,
+    val shortTag: String,
+    val subtitle: String
+) {
+    MIXTO(
+        label = "Para ambos",
+        badge = "✨ MIXTO",
+        shortTag = "CONOCERSE Y REFORZAR",
+        subtitle = "Mezcla cartas para conocerse antes de ser pareja y dinámicas para reforzar la relación."
+    ),
+    CONOCIENDOSE(
+        label = "Antes de ser pareja",
+        badge = "💫 CONOCIÉNDOSE",
+        shortTag = "ANTES DE SER PAREJA",
+        subtitle = "Para atreverse a conocerse mejor, descubrir química y cruzar límites antes de formalizar."
+    ),
+    YA_PAREJA(
+        label = "Ya somos pareja",
+        badge = "❤️‍🔥 YA PAREJA",
+        shortTag = "PROBAR Y REFORZAR",
+        subtitle = "Para salir de la rutina, probar cosas nuevas juntos y reforzar la conexión."
+    )
+}
+
+enum class CouplesCardScope {
+    UNIVERSAL,
+    PRE_PAREJA,
+    PAREJA_ESTABLE;
+
+    fun matches(focus: CouplesFocus): Boolean = when (focus) {
+        CouplesFocus.MIXTO -> true
+        CouplesFocus.CONOCIENDOSE -> this == UNIVERSAL || this == PRE_PAREJA
+        CouplesFocus.YA_PAREJA -> this == UNIVERSAL || this == PAREJA_ESTABLE
+    }
 }
 
 /**
@@ -343,7 +387,8 @@ data class QuitoChallenge(
     val pointsReward: Int = intensity.rewardPoints,
     val isAdult18: Boolean = intensity == ChallengeIntensity.PICANTE_18,
     val requiresPartnerSelection: Boolean = false,
-    val requiresDiceRollPartner: Boolean = false
+    val requiresDiceRollPartner: Boolean = false,
+    val couplesScope: CouplesCardScope = CouplesCardScope.UNIVERSAL
 ) {
     /**
      * Construye el texto final de la carta combinando variante de género (`promptFemale` / `promptMale`)
@@ -376,10 +421,30 @@ data class QuitoChallenge(
 data class ConsentAgreement(
     val allPlayersOver18: Boolean = false,
     val termsAccepted: Boolean = false,
-    val mutualConsentConfirmed: Boolean = false
+    val privacyPolicyAccepted: Boolean = false,
+    val mutualConsentConfirmed: Boolean = false,
+    val birthYearInput: String = "",
+    val isMinorBlocked: Boolean = false
 ) {
+    val parsedBirthYear: Int?
+        get() = birthYearInput.takeIf { it.length == 4 }?.toIntOrNull()
+
+    fun isAdultBirthYear(referenceYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): Boolean {
+        val y = parsedBirthYear ?: return false
+        return y in 1915..referenceYear && (referenceYear - y) >= 18
+    }
+
+    fun isUnderageBirthYear(referenceYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): Boolean {
+        val y = parsedBirthYear ?: return false
+        return y in 1915..referenceYear && (referenceYear - y) < 18
+    }
+
     val isComplete: Boolean
-        get() = allPlayersOver18 && termsAccepted && mutualConsentConfirmed
+        get() = allPlayersOver18 &&
+            termsAccepted &&
+            privacyPolicyAccepted &&
+            mutualConsentConfirmed &&
+            !isMinorBlocked
 }
 
 data class GamePreferences(

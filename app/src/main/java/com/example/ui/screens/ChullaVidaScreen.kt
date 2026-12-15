@@ -109,6 +109,7 @@ import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeType
+import com.example.data.model.CouplesFocus
 import com.example.data.model.GameMode
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
@@ -141,6 +142,7 @@ import com.example.ui.components.RegionStylePickerDialog
 import com.example.ui.components.ScoreboardModalSheet
 import com.example.ui.components.SpringActionButtonContainer
 import com.example.ui.components.StackedDeckCardFrame
+import com.example.ui.components.TermsAndConditionsDialog
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.openExternalUrl
 import com.example.ui.theme.CrimsonPrimary
@@ -172,7 +174,11 @@ fun ChullaVidaScreen(
     state: ChullaVidaUiState,
     onSetAge18Confirmed: (Boolean) -> Unit,
     onSetTermsAccepted: (Boolean) -> Unit,
+    onSetPrivacyPolicyAccepted: (Boolean) -> Unit = {},
     onSetMutualConsentConfirmed: (Boolean) -> Unit,
+    onSetBirthYearInput: (String) -> Unit = {},
+    onReportMinorDetected: () -> Unit = {},
+    onResetMinorBlock: () -> Unit = {},
     onAcceptAllClauses: () -> Unit,
     onEnterGameAfterConsent: () -> Unit,
     onContinueFromHowToPlay: () -> Unit,
@@ -182,6 +188,7 @@ fun ChullaVidaScreen(
     onRollAllDice: () -> Unit,
     onStartCardGame: () -> Unit,
     onSelectGameMode: (GameMode) -> Unit = {},
+    onSelectCouplesFocus: (CouplesFocus) -> Unit = {},
     onTrimPlayersToCouple: () -> Unit = {},
     onOpenDiceLobby: () -> Unit,
     onClearDiceRolls: () -> Unit,
@@ -225,16 +232,79 @@ fun ChullaVidaScreen(
     var showScoreboardSheet by remember { mutableStateOf(false) }
     var showRegionDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var showTermsConditionsDialog by remember { mutableStateOf(false) }
     var showQuickInstructionsDialog by remember { mutableStateOf(false) }
     var pendingDrawIntensity by remember { mutableStateOf<ChallengeIntensity?>(null) }
     var hasAutoRequestedLocation by remember { mutableStateOf(false) }
     var lastFeedbackCardKey by rememberSaveable { mutableStateOf<String?>(null) }
     var lastDevilIntroKey by rememberSaveable { mutableStateOf<String?>(null) }
     var completedDevilIntroKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var wasRollingDice by remember { mutableStateOf(false) }
+    var wasRollingChallengeDice by remember { mutableStateOf(false) }
+    var previousStage by remember { mutableStateOf(state.stage) }
 
     LaunchedEffect(state.stage) {
         if (state.stage != GameStage.PICK_CARD) {
             pendingDrawIntensity = null
+        }
+        if (previousStage != GameStage.GAME_FINISHED && state.stage == GameStage.GAME_FINISHED) {
+            feedbackManager.onGameVictory(
+                soundEnabled = state.preferences.soundEnabled,
+                hapticsEnabled = state.preferences.hapticsEnabled
+            )
+        }
+        previousStage = state.stage
+    }
+
+    LaunchedEffect(state.isRollingDice) {
+        if (state.isRollingDice) {
+            wasRollingDice = true
+            var tickStep = 0
+            while (true) {
+                kotlinx.coroutines.delay(75L)
+                feedbackManager.onDiceTick(
+                    stepSeed = tickStep++,
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    isPartnerDice = false
+                )
+            }
+        } else if (wasRollingDice) {
+            wasRollingDice = false
+            if (state.stage == GameStage.DICE_ORDER && state.players.any { it.diceTotal != null }) {
+                feedbackManager.onDiceLanded(
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    isPartnerDice = false,
+                    allPlayersReady = state.allPlayersRolledDice
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(state.isRollingChallengeDice) {
+        if (state.isRollingChallengeDice) {
+            wasRollingChallengeDice = true
+            var tickStep = 0
+            while (true) {
+                kotlinx.coroutines.delay(70L)
+                feedbackManager.onDiceTick(
+                    stepSeed = tickStep++,
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    isPartnerDice = true
+                )
+            }
+        } else if (wasRollingChallengeDice) {
+            wasRollingChallengeDice = false
+            if (state.stage == GameStage.REVEAL_CARD && state.challengeDicePartnerId != null) {
+                feedbackManager.onDiceLanded(
+                    soundEnabled = state.preferences.soundEnabled,
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    isPartnerDice = true,
+                    allPlayersReady = true
+                )
+            }
         }
     }
 
@@ -267,7 +337,8 @@ fun ChullaVidaScreen(
                 feedbackManager.onCardRevealed(
                     card = revealed,
                     soundEnabled = state.preferences.soundEnabled,
-                    hapticsEnabled = state.preferences.hapticsEnabled
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    isCouplesMode = state.isCouplesMode
                 )
             }
         } else {
@@ -324,10 +395,17 @@ fun ChullaVidaScreen(
         )
     }
 
+    if (showTermsConditionsDialog) {
+        TermsAndConditionsDialog(
+            onDismiss = { showTermsConditionsDialog = false }
+        )
+    }
+
     if (showQuickInstructionsDialog) {
         QuickInstructionsDialog(
             regionalProfile = state.regionalProfile,
             isCouplesMode = state.isCouplesMode,
+            couplesFocus = state.couplesFocus,
             onDismiss = { showQuickInstructionsDialog = false }
         )
     }
@@ -378,6 +456,7 @@ fun ChullaVidaScreen(
             onSetSound = onSetSound,
             onOpenTermsAndConsent = onOpenConsentGate,
             onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true },
+            onOpenTermsAndConditions = { showTermsConditionsDialog = true },
             onSaveGithubRepo = onSaveGithubRepo,
             onCheckUpdates = onCheckUpdates,
             onOpenReleaseUrl = { url -> openExternalUrl(context, url) }
@@ -407,7 +486,9 @@ fun ChullaVidaScreen(
             onConfirmPunishment = {
                 feedbackManager.onCardCompleted(
                     soundEnabled = state.preferences.soundEnabled,
-                    hapticsEnabled = state.preferences.hapticsEnabled
+                    hapticsEnabled = state.preferences.hapticsEnabled,
+                    intensity = state.currentCard?.intensity ?: ChallengeIntensity.PICANTE_18,
+                    isCouplesMode = state.isCouplesMode
                 )
                 onConfirmPunishment()
             },
@@ -448,7 +529,8 @@ fun ChullaVidaScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         NocturnalAmbientBackdrop(
-            intenseAccent = state.stage == GameStage.REVEAL_CARD || state.stage == GameStage.GAME_FINISHED
+            intenseAccent = state.stage == GameStage.REVEAL_CARD || state.stage == GameStage.GAME_FINISHED,
+            couplesAccent = state.isCouplesMode
         )
 
         Column(
@@ -523,9 +605,22 @@ fun ChullaVidaScreen(
                                         feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                         onSetTermsAccepted(checked)
                                     },
+                                    onSetPrivacyPolicyAccepted = { checked ->
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        onSetPrivacyPolicyAccepted(checked)
+                                    },
                                     onSetMutualConsentConfirmed = { checked ->
                                         feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                         onSetMutualConsentConfirmed(checked)
+                                    },
+                                    onSetBirthYearInput = onSetBirthYearInput,
+                                    onReportMinorDetected = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        onReportMinorDetected()
+                                    },
+                                    onResetMinorBlock = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        onResetMinorBlock()
                                     },
                                     onAcceptAllClauses = {
                                         feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
@@ -538,7 +633,14 @@ fun ChullaVidaScreen(
                                         }
                                         onEnterGameAfterConsent()
                                     },
-                                    onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true }
+                                    onOpenPrivacyPolicy = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        showPrivacyPolicyDialog = true
+                                    },
+                                    onOpenTermsAndConditions = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        showTermsConditionsDialog = true
+                                    }
                                 )
                             }
                         }
@@ -614,6 +716,11 @@ fun ChullaVidaScreen(
                                         onTrimToCouple = {
                                             feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                             onTrimPlayersToCouple()
+                                        },
+                                        selectedCouplesFocus = state.couplesFocus,
+                                        onSelectCouplesFocus = { focus ->
+                                            feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                            onSelectCouplesFocus(focus)
                                         }
                                     )
                                 }
@@ -624,7 +731,7 @@ fun ChullaVidaScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             text = if (state.isCouplesMode) {
-                                                "1. Pareja y turno inicial (${state.players.size}/2)"
+                                                "1. Jugadores y turno inicial (${state.players.size}/2)"
                                             } else {
                                                 "1. Jugadores y números con dados"
                                             },
@@ -633,7 +740,7 @@ fun ChullaVidaScreen(
                                         )
                                         Text(
                                             text = if (state.isCouplesMode) {
-                                                "Agrega exactamente 2 personas. Reconocemos el género para adaptar cada pregunta y reto íntimo entre ustedes."
+                                                "Agrega 2 personas (antes de ser pareja o ya en relación). Detectamos el género para adaptar cada pregunta y reto entre ustedes."
                                             } else {
                                                 "Reconocemos el género del nombre para adaptar las cartas. Tiren los dados para decidir el número de cada jugador (#1, #2, #3...) y su turno."
                                             },
@@ -954,7 +1061,10 @@ fun ChullaVidaScreen(
                                         if (state.players.any { it.diceTotal != null }) {
                                             TextButton(
                                                 onClick = {
-                                                    feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                                    feedbackManager.onDiceCleared(
+                                                        soundEnabled = state.preferences.soundEnabled,
+                                                        hapticsEnabled = state.preferences.hapticsEnabled
+                                                    )
                                                     onClearDiceRolls()
                                                 },
                                                 modifier = Modifier
@@ -979,7 +1089,8 @@ fun ChullaVidaScreen(
                                     AnimatedMenuEntrance(menuKey = pickMenuKey, index = 0) {
                                         CouplesModeActiveBanner(
                                             activePlayer = state.activePlayer,
-                                            partner = state.partnerPlayer
+                                            partner = state.partnerPlayer,
+                                            couplesFocus = state.couplesFocus
                                         )
                                     }
                                 }
@@ -993,7 +1104,10 @@ fun ChullaVidaScreen(
                                         targetWinnerScore = state.targetWinnerScore,
                                         showSkipButton = true,
                                         onNextPlayer = {
-                                            feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                            feedbackManager.onTurnSkipped(
+                                                soundEnabled = state.preferences.soundEnabled,
+                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                            )
                                             onNextPlayer()
                                         }
                                     )
@@ -1016,7 +1130,14 @@ fun ChullaVidaScreen(
                                         )
                                         Text(
                                             text = if (state.isCouplesMode) {
-                                                "Cartas diseñadas solo para jugar en pareja. Una vez elegida, ¡no hay vuelta atrás!"
+                                                when (state.couplesFocus) {
+                                                    CouplesFocus.CONOCIENDOSE ->
+                                                        "Cartas para atreverse a conocerse mejor antes de ser pareja. Una vez elegida, ¡no hay vuelta atrás!"
+                                                    CouplesFocus.YA_PAREJA ->
+                                                        "Cartas para probar cosas nuevas y reforzar su relación. Una vez elegida, ¡no hay vuelta atrás!"
+                                                    CouplesFocus.MIXTO ->
+                                                        "Cartas para conocerse antes de dar el paso o reforzar su relación probando cosas nuevas. ¡Sin vuelta atrás!"
+                                                }
                                             } else {
                                                 "Toca un mazo para barajar y sacar tu carta. ¡Una vez abierta no hay vuelta atrás!"
                                             },
@@ -1031,6 +1152,7 @@ fun ChullaVidaScreen(
                                 AnimatedMenuEntrance(menuKey = pickMenuKey, index = 3) {
                                     QuickTurnInstructionsCard(
                                         isCouplesMode = state.isCouplesMode,
+                                        couplesFocus = state.couplesFocus,
                                         onOpenFullInstructions = {
                                             feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                             showQuickInstructionsDialog = true
@@ -1046,7 +1168,8 @@ fun ChullaVidaScreen(
                                             feedbackManager.onDeckShuffleAndDraw(
                                                 intensity = intensity,
                                                 soundEnabled = state.preferences.soundEnabled,
-                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                                hapticsEnabled = state.preferences.hapticsEnabled,
+                                                isCouplesMode = state.isCouplesMode
                                             )
                                             pendingDrawIntensity = intensity
                                         }
@@ -1071,6 +1194,7 @@ fun ChullaVidaScreen(
                                                         intensity = intensity,
                                                         targetWinnerScore = state.targetWinnerScore,
                                                         isCouplesMode = state.isCouplesMode,
+                                                        couplesFocus = state.couplesFocus,
                                                         isSelectedPending = pendingDrawIntensity == intensity,
                                                         modifier = Modifier
                                                             .weight(1f)
@@ -1087,6 +1211,7 @@ fun ChullaVidaScreen(
                                                         intensity = intensity,
                                                         targetWinnerScore = state.targetWinnerScore,
                                                         isCouplesMode = state.isCouplesMode,
+                                                        couplesFocus = state.couplesFocus,
                                                         isSelectedPending = pendingDrawIntensity == intensity,
                                                         modifier = Modifier
                                                             .fillMaxWidth()
@@ -1105,7 +1230,8 @@ fun ChullaVidaScreen(
                                     DeckLegendCard(
                                         targetWinnerScore = state.targetWinnerScore,
                                         regionalProfile = state.regionalProfile,
-                                        isCouplesMode = state.isCouplesMode
+                                        isCouplesMode = state.isCouplesMode,
+                                        couplesFocus = state.couplesFocus
                                     )
                                 }
                             }
@@ -1163,27 +1289,40 @@ fun ChullaVidaScreen(
                                         onRollChallengePartnerDice = {
                                             feedbackManager.onDiceRolled(
                                                 soundEnabled = state.preferences.soundEnabled,
-                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                                hapticsEnabled = state.preferences.hapticsEnabled,
+                                                isPartnerDice = true
                                             )
                                             onRollChallengePartnerDice()
                                         },
-                                        onSelectPartner = onSelectPartner,
+                                        onSelectPartner = { partnerId ->
+                                            feedbackManager.onPartnerSelected(
+                                                soundEnabled = state.preferences.soundEnabled,
+                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                            )
+                                            onSelectPartner(partnerId)
+                                        },
                                         onCompleteCardSuccess = {
                                             feedbackManager.onCardCompleted(
                                                 soundEnabled = state.preferences.soundEnabled,
-                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                                hapticsEnabled = state.preferences.hapticsEnabled,
+                                                intensity = card.intensity,
+                                                isCouplesMode = state.isCouplesMode
                                             )
                                             onCompleteCardSuccess()
                                         },
                                         onDeclineAndDrinkShots = {
                                             feedbackManager.onShotsTaken(
                                                 soundEnabled = state.preferences.soundEnabled,
-                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                                hapticsEnabled = state.preferences.hapticsEnabled,
+                                                shotsCount = card.shotsPenalty
                                             )
                                             onDeclineAndDrinkShots()
                                         },
                                         onOpenPunishmentRoulette = {
-                                            feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                            feedbackManager.onPunishmentRouletteOpened(
+                                                soundEnabled = state.preferences.soundEnabled,
+                                                hapticsEnabled = state.preferences.hapticsEnabled
+                                            )
                                             onOpenPunishmentRoulette()
                                         }
                                     )
@@ -1274,7 +1413,7 @@ private fun InlineAddPlayerCard(
                     placeholder = {
                         Text(
                             if (isCouplesMode) {
-                                if (currentPlayerCount == 0) "Ej: Tu nombre..." else "Ej: Nombre de tu pareja..."
+                                if (currentPlayerCount == 0) "Ej: Tu nombre..." else "Ej: Nombre de tu cita o pareja..."
                             } else {
                                 "Ej: Camila, Mateo, Sofía..."
                             }
@@ -1468,7 +1607,7 @@ private fun RevealedCardSection(
             }
 
             val infinitePulse = rememberInfiniteTransition(label = "extreme18_card_pulse")
-            val emblemPulse by infinitePulse.animateFloat(
+            val emblemPulseState = infinitePulse.animateFloat(
                 initialValue = 1f,
                 targetValue = if (isExtremeDare) 1.12f else 1.05f,
                 animationSpec = infiniteRepeatable(
@@ -1504,7 +1643,8 @@ private fun RevealedCardSection(
                     } else if (state.isCouplesMode) {
                         CouplesModeActiveBanner(
                             activePlayer = state.activePlayer,
-                            partner = state.partnerPlayer
+                            partner = state.partnerPlayer,
+                            couplesFocus = state.couplesFocus
                         )
                     }
 
@@ -1560,8 +1700,9 @@ private fun RevealedCardSection(
                                         shape = RoundedCornerShape(50),
                                         color = QuitoGold,
                                         modifier = Modifier.graphicsLayer {
-                                            scaleX = emblemPulse
-                                            scaleY = emblemPulse
+                                            val sc = emblemPulseState.value
+                                            scaleX = sc
+                                            scaleY = sc
                                         }
                                     ) {
                                         Text(
@@ -1580,8 +1721,9 @@ private fun RevealedCardSection(
                                 modifier = Modifier
                                     .size(92.dp)
                                     .graphicsLayer {
-                                        scaleX = emblemPulse
-                                        scaleY = emblemPulse
+                                        val sc = emblemPulseState.value
+                                        scaleX = sc
+                                        scaleY = sc
                                     }
                             )
 
@@ -2105,13 +2247,14 @@ private fun DeckPickerCard(
     intensity: ChallengeIntensity,
     targetWinnerScore: Int,
     isCouplesMode: Boolean = false,
+    couplesFocus: CouplesFocus = CouplesFocus.MIXTO,
     isSelectedPending: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val headerLabel = if (isCouplesMode) {
         when (intensity) {
-            ChallengeIntensity.SUAVE -> "COMPLICIDAD"
+            ChallengeIntensity.SUAVE -> "CONOCERSE"
             ChallengeIntensity.INTERMEDIO -> "SEDUCCIÓN"
             ChallengeIntensity.PICANTE_18 -> "PASIÓN +18"
         }
@@ -2124,8 +2267,8 @@ private fun DeckPickerCard(
     }
     val deckTagline = if (isCouplesMode) {
         when (intensity) {
-            ChallengeIntensity.SUAVE -> "Conexión"
-            ChallengeIntensity.INTERMEDIO -> "Sin filtros"
+            ChallengeIntensity.SUAVE -> "Para conocerse"
+            ChallengeIntensity.INTERMEDIO -> "Chispa y novedad"
             ChallengeIntensity.PICANTE_18 -> "Ardiente"
         }
     } else {
@@ -2139,12 +2282,16 @@ private fun DeckPickerCard(
         intensity = intensity,
         targetWinnerScore = targetWinnerScore
     )
-    val cardCount = remember(intensity, isCouplesMode) {
-        val source = if (isCouplesMode) CouplesContentCatalog.challenges else QuitoContentCatalog.challenges
+    val cardCount = remember(intensity, isCouplesMode, couplesFocus) {
+        val source = if (isCouplesMode) {
+            CouplesContentCatalog.challengesFor(couplesFocus)
+        } else {
+            QuitoContentCatalog.challenges
+        }
         source.count { it.intensity == intensity }
     }
     val deckPulseTransition = rememberInfiniteTransition(label = "deck_picker_18_pulse")
-    val deckEmblemPulse by deckPulseTransition.animateFloat(
+    val deckEmblemPulseState = deckPulseTransition.animateFloat(
         initialValue = 1f,
         targetValue = when (intensity) {
             ChallengeIntensity.PICANTE_18 -> 1.10f
@@ -2203,8 +2350,9 @@ private fun DeckPickerCard(
                 modifier = Modifier
                     .size(54.dp)
                     .graphicsLayer {
-                        scaleX = deckEmblemPulse
-                        scaleY = deckEmblemPulse
+                        val sc = deckEmblemPulseState.value
+                        scaleX = sc
+                        scaleY = sc
                     }
             )
 
@@ -2252,14 +2400,19 @@ private fun DeckPickerCard(
 private fun DeckLegendCard(
     targetWinnerScore: Int,
     regionalProfile: RegionalProfile,
-    isCouplesMode: Boolean = false
+    isCouplesMode: Boolean = false,
+    couplesFocus: CouplesFocus = CouplesFocus.MIXTO
 ) {
     val (suaveQ, suaveR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.SUAVE, targetWinnerScore)
     val (interQ, interR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.INTERMEDIO, targetWinnerScore)
     val (picQ, picR) = ChallengePointsCalculator.pointsRangeForDeck(ChallengeIntensity.PICANTE_18, targetWinnerScore)
 
-    val catalog = remember(isCouplesMode) {
-        if (isCouplesMode) CouplesContentCatalog.challenges else QuitoContentCatalog.challenges
+    val catalog = remember(isCouplesMode, couplesFocus) {
+        if (isCouplesMode) {
+            CouplesContentCatalog.challengesFor(couplesFocus)
+        } else {
+            QuitoContentCatalog.challenges
+        }
     }
     val suaveCards = remember(catalog) { catalog.filter { it.intensity == ChallengeIntensity.SUAVE } }
     val interCards = remember(catalog) { catalog.filter { it.intensity == ChallengeIntensity.INTERMEDIO } }
@@ -2277,7 +2430,7 @@ private fun DeckLegendCard(
         ) {
             Text(
                 text = if (isCouplesMode) {
-                    "Reglas Modo Parejas 💘 (${catalog.size} cartas íntimas)"
+                    "Reglas Modo Parejas • ${couplesFocus.label} (${catalog.size} cartas)"
                 } else {
                     "Reglas: Reto o ${regionalProfile.drinkWordSingular.replaceFirstChar { it.uppercase() }} (${catalog.size} cartas en total)"
                 },
@@ -2287,7 +2440,7 @@ private fun DeckLegendCard(
             LegendRow(
                 dotColor = DeckBlue,
                 title = if (isCouplesMode) {
-                    "Azul (Complicidad • ${suaveCards.size} cartas)"
+                    "Azul (Para conocerse • ${suaveCards.size} cartas)"
                 } else {
                     "Azul (Suave • ${suaveCards.size} cartas)"
                 },

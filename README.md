@@ -4,7 +4,7 @@
 
 # Pacto Nocturno (+18)
 
-**Juego social nativo para Android** (Kotlin + Jetpack Compose) de dados, 120 cartas originales de fiesta + 72 íntimas para parejas por niveles de intensidad y adaptación cultural automática de jerga según tu ciudad o país.
+**Juego social nativo para Android** (Kotlin + Jetpack Compose) de dados, 120 cartas originales de fiesta + 90 íntimas para citas y parejas por niveles de intensidad y adaptación cultural automática de jerga según tu ciudad o país.
 
 > **Solo mayores de 18 años (+18).** Diseñado para jugarse en persona con amigos o en pareja, bajo reglas explícitas de **consentimiento mutuo** y **consumo responsable**.
 
@@ -34,7 +34,7 @@
      - 🔵 **Azul — Suave** (40 cartas: 20 preguntas, 20 retos · 1 shot si se rechaza · +10 a 12 pts si se cumple).
      - 🟢 **Verde — Intermedio / Adulto** (40 cartas: 20 preguntas, 20 retos · 2 shots si se rechaza · +12 a 16 pts si se cumple).
      - 🔴 **Roja — Picante +18** (40 cartas: 20 preguntas, 20 retos · 3 a 4 shots si se rechaza · +17 a 20 pts si se cumple · probabilidad 50/50 entre pregunta y reto extremo).
-   - **💘 Modo Parejas (72 Cartas Íntimas Exclusivas):** Diseñado únicamente para **2 jugadores** a solas, personalizando cada carta y ruleta con el nombre de tu pareja en 3 niveles: **Complicidad** (24), **Seducción** (24) y **Pasión +18** (24).
+   - **💘 Modo Parejas (90 Cartas Íntimas Exclusivas):** Diseñado únicamente para **2 jugadores** con enfoque seleccionable (**Antes de ser pareja**, **Ya somos pareja** o **Mixto**) para quienes quieren atreverse a conocerse mejor antes de dar el paso o parejas que buscan probar cosas nuevas y reforzar su relación, en 3 niveles: **Para conocerse** (30), **Seducción** (30) y **Pasión +18** (30).
 5. **Regla Sin Vuelta Atrás:** Una vez destapada la carta, no se puede retroceder ni cambiar de nivel; se cumple la pregunta/reto (suma puntos), se gira la ruleta de castigos +18 o se toman los shots correspondientes (sin sumar puntos).
 6. **Retos de Pareja con Dados (Modo Fiesta):** Ciertas cartas grupales activan una tirada de dados adicional en mesa para elegir aleatoriamente al compañero del reto (con ponderación configurable del 75% hacia el género opuesto cuando la mesa es mixta).
 7. **Meta y Ganador:** El primer jugador en alcanzar la meta de puntos (100 pts por defecto, ajustable) —o el líder al finalizar manualmente— gana la partida.
@@ -72,7 +72,7 @@ De conformidad con los principios generales del Derecho de Autor y de la Propied
 Para evitar cualquier infracción de derechos de autor, competencia desleal o confusión de marca frente al público, este proyecto aplica estrictamente las siguientes salvaguardas:
 
 1. **Cambio total de nombre e identidad:** El proyecto **no** utiliza el nombre *"La Profecía"* ni variantes que puedan inducir a confusión comercial; su título único e independiente es **`Pacto Nocturno`**.
-2. **Textos y catálogo 100% originales:** Ninguna de las 120 cartas incluidas en [`QuitoContentCatalog.kt`](app/src/main/java/com/example/data/QuitoContentCatalog.kt) ni de las 72 cartas en [`CouplesContentCatalog.kt`](app/src/main/java/com/example/data/CouplesContentCatalog.kt) ha sido copiada, escaneada ni transcrita de barajas comerciales de terceros. Todas las preguntas, retos, sistema de puntuación y textos de adaptación regional fueron redactados desde cero como obra literaria y de software original.
+2. **Textos y catálogo 100% originales:** Ninguna de las 120 cartas incluidas en [`QuitoContentCatalog.kt`](app/src/main/java/com/example/data/QuitoContentCatalog.kt) ni de las 90 cartas en [`CouplesContentCatalog.kt`](app/src/main/java/com/example/data/CouplesContentCatalog.kt) ha sido copiada, escaneada ni transcrita de barajas comerciales de terceros. Todas las preguntas, retos, sistema de puntuación y textos de adaptación regional fueron redactados desde cero como obra literaria y de software original.
 3. **Código fuente, diseño e iconografía propios:** Toda la interfaz en Jetpack Compose, lógica de estado (`GameViewModel`), sistema de dados por jugador, detector de nombres/género y recursos visuales pertenecen originalmente a este proyecto.
 4. **Sin fines de suplantación:** La app no reproduce empaques, tipografías, colores corporativos ni material promocional de *"La Profecía"* ni de ningún otro juego físico o digital existente.
 
@@ -103,7 +103,7 @@ El archivo **`Pacto-Nocturno.apk`** en la raíz del repositorio es la aplicació
 | `app/src/main/java/com/example/MainActivity.kt` | Actividad principal Edge-to-Edge y solicitud de permiso `ACCESS_COARSE_LOCATION`. |
 | `app/src/main/java/com/example/ui/GameViewModel.kt` | Máquina de estados (`GameStage`), turnos, dados, bloqueo de carta revelada y preferencias. |
 | `app/src/main/java/com/example/data/QuitoContentCatalog.kt` | Catálogo original de 120 cartas para Modo Fiesta (Azul / Verde / Roja) y marcadores regionales. |
-| `app/src/main/java/com/example/data/CouplesContentCatalog.kt` | Catálogo exclusivo de 72 cartas íntimas para Modo Parejas (Complicidad / Seducción / Pasión +18). |
+| `app/src/main/java/com/example/data/CouplesContentCatalog.kt` | Catálogo exclusivo de 90 cartas íntimas para Modo Parejas (Para conocerse / Seducción / Pasión +18) con enfoque pre-pareja y pareja estable. |
 | `app/src/main/java/com/example/data/RegionalStyleManager.kt` | Perfiles regionales (10 zonas) y detección geográfica en primer plano. |
 | `app/src/main/java/com/example/data/model/QuitoModels.kt` | Modelos de jugador, detector de género, selector ponderado de pareja y puntuación. |
 | `app/src/main/java/com/example/data/PreferencesRepository.kt` | Persistencia local en Jetpack DataStore (consentimiento +18, meta, región). |

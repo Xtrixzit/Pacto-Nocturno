@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -73,13 +74,15 @@ fun GameFinishedSection(
 ) {
     val winner = state.winnerPlayer
     val reachedGoal = winner != null && winner.score >= state.targetWinnerScore
-    val sortedStandings = state.players.sortedWith(
-        compareByDescending<com.example.data.model.Player> { it.score }
-            .thenBy { it.shotsTaken }
-    )
+    val sortedStandings = remember(state.players) {
+        state.players.sortedWith(
+            compareByDescending<com.example.data.model.Player> { it.score }
+                .thenBy { it.shotsTaken }
+        )
+    }
 
     val trophyTransition = rememberInfiniteTransition(label = "victory_trophy_loop")
-    val trophyBounceY by trophyTransition.animateFloat(
+    val trophyBounceYState = trophyTransition.animateFloat(
         initialValue = 0f,
         targetValue = -6f,
         animationSpec = infiniteRepeatable(
@@ -88,7 +91,7 @@ fun GameFinishedSection(
         ),
         label = "trophy_bounce_y"
     )
-    val trophyTilt by trophyTransition.animateFloat(
+    val trophyTiltState = trophyTransition.animateFloat(
         initialValue = -6f,
         targetValue = 6f,
         animationSpec = infiniteRepeatable(
@@ -134,8 +137,8 @@ fun GameFinishedSection(
                                 modifier = Modifier
                                     .size(46.dp)
                                     .graphicsLayer {
-                                        translationY = trophyBounceY.dp.toPx()
-                                        rotationZ = trophyTilt
+                                        translationY = trophyBounceYState.value.dp.toPx()
+                                        rotationZ = trophyTiltState.value
                                     }
                             )
                             if (state.isCouplesMode) {

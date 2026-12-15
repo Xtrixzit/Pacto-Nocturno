@@ -26,10 +26,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +43,8 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +59,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.ChullaVidaUiState
 import com.example.ui.components.AnimatedMenuEntrance
@@ -61,6 +70,7 @@ import com.example.ui.components.SpringActionButtonContainer
 import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DustyRoseText
+import com.example.ui.theme.ExitoVerde
 import com.example.ui.theme.PearlText
 import com.example.ui.theme.QuitoGold
 import com.example.ui.theme.QuitoGoldDarkContainer
@@ -70,22 +80,26 @@ import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetWineSurface
 
 /**
- * Puerta inicial de verificación de mayoría de edad (+18), consentimiento mutuo y consumo responsable.
- * Solo se solicita en el primer inicio (persistido en DataStore via [PreferencesRepository]),
- * y puede reabrirse manualmente desde el panel de marcador.
+ * Puerta inicial de verificación estricta de mayoría de edad (+18), Política de Privacidad,
+ * Términos y Condiciones, y consentimiento mutuo antes de permitir el ingreso a la partida.
  */
 @Composable
 fun AgeConsentGateSection(
     state: ChullaVidaUiState,
     onSetAge18Confirmed: (Boolean) -> Unit,
     onSetTermsAccepted: (Boolean) -> Unit,
+    onSetPrivacyPolicyAccepted: (Boolean) -> Unit = {},
     onSetMutualConsentConfirmed: (Boolean) -> Unit,
+    onSetBirthYearInput: (String) -> Unit = {},
+    onReportMinorDetected: () -> Unit = {},
+    onResetMinorBlock: () -> Unit = {},
     onAcceptAllClauses: () -> Unit,
     onEnterGame: () -> Unit,
-    onOpenPrivacyPolicy: () -> Unit = {}
+    onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenTermsAndConditions: () -> Unit = {}
 ) {
     val warnPulseTransition = rememberInfiniteTransition(label = "consent_warn_pulse")
-    val warnScale by warnPulseTransition.animateFloat(
+    val warnScaleState = warnPulseTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
@@ -94,6 +108,10 @@ fun AgeConsentGateSection(
         ),
         label = "warn_icon_scale"
     )
+
+    val agreement = state.consentAgreement
+    val isAdultYearVerified = state.hasEnteredSession || agreement.isAdultBirthYear()
+    val canProceedButton = state.canEnterGame && isAdultYearVerified
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         AnimatedMenuEntrance(menuKey = "consent_gate", index = 0) {
@@ -127,19 +145,20 @@ fun AgeConsentGateSection(
                             modifier = Modifier
                                 .size(34.dp)
                                 .graphicsLayer {
-                                    scaleX = warnScale
-                                    scaleY = warnScale
+                                    val sc = warnScaleState.value
+                                    scaleX = sc
+                                    scaleY = sc
                                 }
                         )
                         Column {
                             Text(
-                                text = "JUEGO EXCLUSIVO +18",
+                                text = "ACCESO EXCLUSIVO +18",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Este permiso inicial solo se solicita la primera vez que abres la app. Todos los participantes deben ser mayores de edad.",
+                                text = "Verificamos tu edad y la aceptación de Privacidad y Condiciones para evitar que menores ingresen a Pacto Nocturno.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = PearlText.copy(alpha = 0.92f)
                             )
@@ -155,152 +174,323 @@ fun AgeConsentGateSection(
             }
         }
 
-        AnimatedMenuEntrance(menuKey = "consent_gate", index = 2) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = VelvetWineSurface,
-                border = BorderStroke(1.dp, VelvetBorder)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Gavel,
-                            contentDescription = null,
-                            tint = RoseGlow,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Términos, Condiciones y Consentimiento",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PearlText
-                        )
-                    }
-
-                    Text(
-                        text = "1. Solo mayores de edad (+18): Está prohibido jugar con menores de 18 años.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PearlText
-                    )
-                    Text(
-                        text = "2. Consentimiento mutuo obligatorio: En retos +18 con contacto o confesiones, todas las personas involucradas deben aceptar libremente sin presión.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PearlText
-                    )
-                    Text(
-                        text = "3. Reto o Shot responsable: Quien no quiera cumplir un reto puede elegir tomar los shots indicados (o bebida sin alcohol) con total respeto.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DustyRoseText
-                    )
-                }
-            }
-        }
-
-        AnimatedMenuEntrance(menuKey = "consent_gate", index = 3) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ConsentCheckboxRow(
-                    checked = state.consentAgreement.allPlayersOver18,
-                    onCheckedChange = onSetAge18Confirmed,
-                    text = "Confirmamos que TODOS los participantes somos mayores de 18 años (+18).",
-                    testTag = "checkbox_age_18"
-                )
-                ConsentCheckboxRow(
-                    checked = state.consentAgreement.termsAccepted,
-                    onCheckedChange = onSetTermsAccepted,
-                    text = "Aceptamos los Términos, Condiciones y el consumo responsable.",
-                    testTag = "checkbox_terms"
-                )
-                ConsentCheckboxRow(
-                    checked = state.consentAgreement.mutualConsentConfirmed,
-                    onCheckedChange = onSetMutualConsentConfirmed,
-                    text = "Aceptamos respetar límites personales y exigir consentimiento mutuo en cada reto.",
-                    testTag = "checkbox_mutual_consent"
-                )
-            }
-        }
-
-        if (!state.canEnterGame) {
-            AnimatedMenuEntrance(menuKey = "consent_gate", index = 4) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpringActionButtonContainer(modifier = Modifier.fillMaxWidth()) { interactionSource ->
-                        OutlinedButton(
-                            onClick = onAcceptAllClauses,
-                            interactionSource = interactionSource,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("accept_all_consent_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.2.dp, RoseGlow.copy(alpha = 0.6f))
-                        ) {
-                            Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp), tint = RoseGlow)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Aceptar todo (+18 y Consentimiento)", color = PearlText)
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = QuitoGoldDarkContainer,
-                        border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = "Marca las 3 casillas para confirmar y continuar (no se volverá a pedir al abrir la app).",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PearlText,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        AnimatedMenuEntrance(menuKey = "consent_gate", index = 5) {
-            SpringActionButtonContainer(
-                pulseWhenReady = state.canEnterGame,
-                modifier = Modifier.fillMaxWidth()
-            ) { interactionSource ->
-                Button(
-                    onClick = onEnterGame,
-                    enabled = state.canEnterGame,
-                    interactionSource = interactionSource,
+        if (agreement.isMinorBlocked) {
+            AnimatedMenuEntrance(menuKey = "consent_gate", index = 2) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("enter_game_after_consent_button"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CrimsonPrimary,
-                        contentColor = Color.White,
-                        disabledContainerColor = VelvetWineSurface,
-                        disabledContentColor = DustyRoseText.copy(alpha = 0.5f)
+                        .testTag("minor_blocked_card"),
+                    shape = RoundedCornerShape(20.dp),
+                    color = CrimsonDeep,
+                    border = BorderStroke(1.8.dp, CrimsonPrimary)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Block,
+                                contentDescription = "Acceso bloqueado para menores de edad",
+                                tint = QuitoGold,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = "Acceso Restringido a Menores (-18)",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "Se detectó una edad menor de 18 años. Pacto Nocturno contiene retos y temáticas exclusivas para adultos, por lo que el ingreso queda bloqueado y no almacenamos ningún dato.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PearlText
+                        )
+                        Text(
+                            text = "Por favor, cierra la aplicación si eres menor de edad. Si ingresaste el año por error siendo adulto (+18), puedes corregirlo abajo.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DustyRoseText
+                        )
+                        OutlinedButton(
+                            onClick = onResetMinorBlock,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("reset_minor_block_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, RoseGlow.copy(alpha = 0.65f))
+                        ) {
+                            Text("Corregir fecha (solo adultos +18)", color = PearlText)
+                        }
+                    }
+                }
+            }
+        } else {
+            AnimatedMenuEntrance(menuKey = "consent_gate", index = 2) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("age_verification_card"),
+                    shape = RoundedCornerShape(20.dp),
+                    color = VelvetWineSurface,
+                    border = BorderStroke(
+                        width = if (isAdultYearVerified) 1.5.dp else 1.2.dp,
+                        color = if (isAdultYearVerified) ExitoVerde.copy(alpha = 0.8f) else QuitoGold.copy(alpha = 0.55f)
                     )
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (state.hasEnteredSession) "Volver al Juego" else "Aceptamos y Continuar",
-                        style = MaterialTheme.typography.titleMedium
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isAdultYearVerified) Icons.Rounded.CheckCircle else Icons.Rounded.Cake,
+                                contentDescription = null,
+                                tint = if (isAdultYearVerified) ExitoVerde else QuitoGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "Verificación obligatoria de edad (+18)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PearlText
+                            )
+                        }
+                        Text(
+                            text = "Ingresa tu año de nacimiento de 4 dígitos (validación local inmediata, sin guardar tus datos).",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DustyRoseText
+                        )
+                        OutlinedTextField(
+                            value = agreement.birthYearInput,
+                            onValueChange = onSetBirthYearInput,
+                            label = { Text("Año de nacimiento (ej. 1998)") },
+                            placeholder = { Text("AAAA") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = QuitoGold,
+                                unfocusedBorderColor = VelvetBorder,
+                                focusedLabelColor = QuitoGold,
+                                unfocusedLabelColor = DustyRoseText,
+                                focusedTextColor = PearlText,
+                                unfocusedTextColor = PearlText,
+                                cursorColor = QuitoGold
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("birth_year_input")
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (agreement.isAdultBirthYear()) {
+                                    "✓ Mayoría de edad verificada"
+                                } else {
+                                    "Solo mayores de 18 años"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (agreement.isAdultBirthYear()) ExitoVerde else QuitoGold
+                            )
+                            TextButton(
+                                onClick = onReportMinorDetected,
+                                modifier = Modifier.testTag("minor_exit_button")
+                            ) {
+                                Text(
+                                    text = "Soy menor de 18",
+                                    color = RoseGlow,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedMenuEntrance(menuKey = "consent_gate", index = 3) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = VelvetWineSurface,
+                    border = BorderStroke(1.dp, VelvetBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Gavel,
+                                contentDescription = null,
+                                tint = RoseGlow,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Política de Privacidad y Condiciones",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PearlText
+                            )
+                        }
+
+                        Text(
+                            text = "1. Prohibido para menores (-18): El acceso es exclusivo para adultos mayores de 18 años y está prohibido jugar en presencia o compañía de menores.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PearlText
+                        )
+                        Text(
+                            text = "2. Privacidad local sin cuentas: No vendemos datos ni rastreamos menores; nombres y preferencias permanecen únicamente en este dispositivo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PearlText
+                        )
+                        Text(
+                            text = "3. Consentimiento mutuo y uso responsable: Todo reto es voluntario; puedes elegir tomar un shot (o bebida sin alcohol) en cualquier turno.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DustyRoseText
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onOpenPrivacyPolicy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("open_privacy_policy_from_consent_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.55f))
+                            ) {
+                                Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp), tint = QuitoGold)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Privacidad", color = PearlText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = onOpenTermsAndConditions,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("open_terms_from_consent_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, RoseGlow.copy(alpha = 0.55f))
+                            ) {
+                                Icon(Icons.Rounded.Gavel, contentDescription = null, modifier = Modifier.size(16.dp), tint = RoseGlow)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Condiciones", color = PearlText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedMenuEntrance(menuKey = "consent_gate", index = 4) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ConsentCheckboxRow(
+                        checked = agreement.allPlayersOver18,
+                        onCheckedChange = onSetAge18Confirmed,
+                        text = "Confirmamos que TODOS los participantes somos mayores de 18 años (+18).",
+                        testTag = "checkbox_age_18"
+                    )
+                    ConsentCheckboxRow(
+                        checked = agreement.termsAccepted,
+                        onCheckedChange = onSetTermsAccepted,
+                        text = "Hemos leído y aceptamos los Términos y Condiciones (+18 y uso responsable).",
+                        testTag = "checkbox_terms"
+                    )
+                    ConsentCheckboxRow(
+                        checked = agreement.privacyPolicyAccepted,
+                        onCheckedChange = onSetPrivacyPolicyAccepted,
+                        text = "Aceptamos la Política de Privacidad y Protección de Menores.",
+                        testTag = "checkbox_privacy_policy"
+                    )
+                    ConsentCheckboxRow(
+                        checked = agreement.mutualConsentConfirmed,
+                        onCheckedChange = onSetMutualConsentConfirmed,
+                        text = "Aceptamos respetar límites personales y exigir consentimiento mutuo en cada reto.",
+                        testTag = "checkbox_mutual_consent"
                     )
                 }
             }
-        }
 
-        TextButton(
-            onClick = onOpenPrivacyPolicy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("open_privacy_policy_from_consent_button")
-        ) {
-            Text(
-                text = "Política de Privacidad y Uso de Datos",
-                color = DustyRoseText,
-                style = MaterialTheme.typography.labelLarge
-            )
+            if (!canProceedButton) {
+                AnimatedMenuEntrance(menuKey = "consent_gate", index = 5) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!state.canEnterGame) {
+                            SpringActionButtonContainer(modifier = Modifier.fillMaxWidth()) { interactionSource ->
+                                OutlinedButton(
+                                    onClick = onAcceptAllClauses,
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("accept_all_consent_button"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.2.dp, RoseGlow.copy(alpha = 0.6f))
+                                ) {
+                                    Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp), tint = RoseGlow)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Aceptar todo (+18, Privacidad y Condiciones)", color = PearlText)
+                                }
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = QuitoGoldDarkContainer,
+                            border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.7f))
+                        ) {
+                            Text(
+                                text = if (!isAdultYearVerified) {
+                                    "Ingresa un año de nacimiento válido (+18) y marca las 4 casillas para poder continuar."
+                                } else {
+                                    "Marca las 4 casillas legales para confirmar y continuar."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PearlText,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedMenuEntrance(menuKey = "consent_gate", index = 6) {
+                SpringActionButtonContainer(
+                    pulseWhenReady = canProceedButton,
+                    modifier = Modifier.fillMaxWidth()
+                ) { interactionSource ->
+                    Button(
+                        onClick = onEnterGame,
+                        enabled = canProceedButton,
+                        interactionSource = interactionSource,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("enter_game_after_consent_button"),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CrimsonPrimary,
+                            contentColor = Color.White,
+                            disabledContainerColor = VelvetWineSurface,
+                            disabledContentColor = DustyRoseText.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (state.hasEnteredSession) "Volver al Juego" else "Aceptamos y Continuar",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+            }
         }
     }
 }

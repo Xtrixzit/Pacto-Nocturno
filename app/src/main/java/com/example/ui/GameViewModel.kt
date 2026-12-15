@@ -20,6 +20,7 @@ import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ConsentAgreement
+import com.example.data.model.CouplesFocus
 import com.example.data.model.GameMode
 import com.example.data.model.GamePreferences
 import com.example.data.model.NameGenderDetector
@@ -58,6 +59,7 @@ enum class GameStage {
 data class ChullaVidaUiState(
     val stage: GameStage = GameStage.AGE_CONSENT_GATE,
     val gameMode: GameMode = GameMode.FIESTA,
+    val couplesFocus: CouplesFocus = CouplesFocus.MIXTO,
     val consentAgreement: ConsentAgreement = ConsentAgreement(),
     val hasEnteredSession: Boolean = false,
     val players: List<Player> = emptyList(),
@@ -90,7 +92,11 @@ data class ChullaVidaUiState(
         get() = gameMode == GameMode.PAREJAS
 
     val activeCatalog: List<QuitoChallenge>
-        get() = if (isCouplesMode) CouplesContentCatalog.challenges else QuitoContentCatalog.challenges
+        get() = if (isCouplesMode) {
+            CouplesContentCatalog.challengesFor(couplesFocus)
+        } else {
+            QuitoContentCatalog.challenges
+        }
 
     val canStartCardGame: Boolean
         get() = if (isCouplesMode) players.size == 2 else players.isNotEmpty()
@@ -186,7 +192,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             ConsentAgreement(
                                 allPlayersOver18 = true,
                                 termsAccepted = true,
-                                mutualConsentConfirmed = true
+                                privacyPolicyAccepted = true,
+                                mutualConsentConfirmed = true,
+                                birthYearInput = state.consentAgreement.birthYearInput,
+                                isMinorBlocked = false
                             )
                         } else state.consentAgreement
                     )
@@ -298,6 +307,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAge18Confirmed(confirmed: Boolean) {
         _uiState.update { state ->
+            if (state.consentAgreement.isMinorBlocked) return@update state
             state.copy(consentAgreement = state.consentAgreement.copy(allPlayersOver18 = confirmed))
         }
     }
@@ -308,19 +318,79 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setPrivacyPolicyAccepted(accepted: Boolean) {
+        _uiState.update { state ->
+            state.copy(consentAgreement = state.consentAgreement.copy(privacyPolicyAccepted = accepted))
+        }
+    }
+
     fun setMutualConsentConfirmed(confirmed: Boolean) {
         _uiState.update { state ->
             state.copy(consentAgreement = state.consentAgreement.copy(mutualConsentConfirmed = confirmed))
         }
     }
 
-    fun acceptAllConsentClauses() {
+    fun setBirthYearInput(rawInput: String) {
+        val digitsOnly = rawInput.filter { it.isDigit() }.take(4)
+        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        _uiState.update { state ->
+            val updated = state.consentAgreement.copy(birthYearInput = digitsOnly)
+            val underage = updated.isUnderageBirthYear(currentYear)
+            val adult = updated.isAdultBirthYear(currentYear)
+            state.copy(
+                consentAgreement = updated.copy(
+                    isMinorBlocked = underage,
+                    allPlayersOver18 = if (underage) false else updated.allPlayersOver18
+                ),
+                statusBanner = when {
+                    underage -> "⛔ Acceso bloqueado: Pacto Nocturno es exclusivo para mayores de 18 años."
+                    adult -> null
+                    else -> state.statusBanner
+                }
+            )
+        }
+    }
+
+    fun reportMinorDetected() {
         _uiState.update { state ->
             state.copy(
                 consentAgreement = ConsentAgreement(
+                    allPlayersOver18 = false,
+                    termsAccepted = false,
+                    privacyPolicyAccepted = false,
+                    mutualConsentConfirmed = false,
+                    birthYearInput = state.consentAgreement.birthYearInput,
+                    isMinorBlocked = true
+                ),
+                hasEnteredSession = false,
+                statusBanner = "⛔ Acceso denegado: está prohibido el uso de este juego a menores de 18 años."
+            )
+        }
+    }
+
+    fun resetMinorBlock() {
+        _uiState.update { state ->
+            state.copy(
+                consentAgreement = state.consentAgreement.copy(
+                    birthYearInput = "",
+                    isMinorBlocked = false,
+                    allPlayersOver18 = false
+                ),
+                statusBanner = null
+            )
+        }
+    }
+
+    fun acceptAllConsentClauses() {
+        _uiState.update { state ->
+            if (state.consentAgreement.isMinorBlocked) return@update state
+            state.copy(
+                consentAgreement = state.consentAgreement.copy(
                     allPlayersOver18 = true,
                     termsAccepted = true,
-                    mutualConsentConfirmed = true
+                    privacyPolicyAccepted = true,
+                    mutualConsentConfirmed = true,
+                    isMinorBlocked = false
                 )
             )
         }
@@ -405,6 +475,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 gameMode = mode,
                 statusBanner = banner
+            )
+        }
+    }
+
+    fun setCouplesFocus(focus: CouplesFocus) {
+        val currentState = _uiState.value
+        if (currentState.stage == GameStage.REVEAL_CARD || currentState.isRollingDice) return
+        _uiState.update { state ->
+            state.copy(
+                couplesFocus = focus,
+                statusBanner = "${focus.badge}: ${focus.subtitle}"
             )
         }
     }

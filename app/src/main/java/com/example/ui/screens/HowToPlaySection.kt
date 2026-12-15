@@ -80,7 +80,7 @@ fun HowToPlaySection(
     onContinueToDice: () -> Unit
 ) {
     val sparkleTransition = rememberInfiniteTransition(label = "how_to_play_sparkle")
-    val sparkleScale by sparkleTransition.animateFloat(
+    val sparkleScaleState = sparkleTransition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
@@ -124,8 +124,9 @@ fun HowToPlaySection(
                                 modifier = Modifier
                                     .size(22.dp)
                                     .graphicsLayer {
-                                        scaleX = sparkleScale
-                                        scaleY = sparkleScale
+                                        val sc = sparkleScaleState.value
+                                        scaleX = sc
+                                        scaleY = sc
                                     }
                             )
                             Text(
@@ -172,7 +173,7 @@ fun HowToPlaySection(
                     GuideStepRow(
                         icon = Icons.Rounded.Casino,
                         title = "1. Elige modo, nombres y tira los dados",
-                        detail = "Juega en Modo Fiesta (2+ personas, 120 cartas) o activa Modo Parejas 💘 (solo 2, 72 cartas íntimas). Detectamos el género del nombre y los dados deciden el orden (#1, #2, #3...)."
+                        detail = "Juega en Modo Fiesta (2+ personas, 120 cartas) o activa Modo Parejas 💘 (90 cartas íntimas para quienes se atreven a conocerse antes de ser pareja o para parejas que buscan probar cosas nuevas y reforzar su relación)."
                     )
                     GuideStepRow(
                         icon = Icons.Rounded.Style,
@@ -217,13 +218,13 @@ fun HowToPlaySection(
                     )
                     DeckGuidePill(
                         dotColor = DeckBlue,
-                        title = "Azul · Suave / Complicidad (1 shot)",
-                        description = "Para romper el hielo entre risas, anécdotas rápidas y acercamiento ligero."
+                        title = "Azul · Suave / Para conocerse (1 shot)",
+                        description = "Para romper el hielo, atreverse a conocerse antes de dar el paso o rescatar lo mejor de su vínculo."
                     )
                     DeckGuidePill(
                         dotColor = DeckGreen,
                         title = "Verde · Picardía / Seducción (2 shots)",
-                        description = "Confesiones directas sobre química en la mesa, secretos sin censura y retos con contacto cercano."
+                        description = "Confesiones directas sobre química y atracción, secretos sin censura y retos para salir de la rutina."
                     )
                     DeckGuidePill(
                         dotColor = DeckRed,

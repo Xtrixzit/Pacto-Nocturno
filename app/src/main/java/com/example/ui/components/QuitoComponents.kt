@@ -51,13 +51,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +81,7 @@ import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
@@ -130,7 +134,7 @@ fun ChullaVidaBoxHeader(
     modifier: Modifier = Modifier
 ) {
     val headerLoop = rememberInfiniteTransition(label = "box_header_glow")
-    val burstAlpha by headerLoop.animateFloat(
+    val burstAlphaState = headerLoop.animateFloat(
         initialValue = 0.28f,
         targetValue = 0.62f,
         animationSpec = infiniteRepeatable(
@@ -139,6 +143,12 @@ fun ChullaVidaBoxHeader(
         ),
         label = "header_burst_alpha"
     )
+    val subtitleText = remember(regionalProfile, detectedPlaceLabel) {
+        val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
+        val partyCap = regionalProfile.partyWord.replaceFirstChar { it.uppercase() }
+        val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
+        "${locationSubtitle}${regionalProfile.styleBadge} • $partyCap, Dados y $drinkPluralCap"
+    }
 
     Surface(
         modifier = modifier
@@ -176,6 +186,7 @@ fun ChullaVidaBoxHeader(
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
+                    val burstAlpha = burstAlphaState.value
                     val cx = size.width / 2f
                     val topY = 4f
                     val burstColor = RoseGlow.copy(alpha = burstAlpha)
@@ -217,11 +228,8 @@ fun ChullaVidaBoxHeader(
                         style = MaterialTheme.typography.displayLarge,
                         color = PearlText
                     )
-                    val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
-                    val partyCap = regionalProfile.partyWord.replaceFirstChar { it.uppercase() }
-                    val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
                     Text(
-                        text = "${locationSubtitle}${regionalProfile.styleBadge} • $partyCap, Dados y $drinkPluralCap",
+                        text = subtitleText,
                         style = MaterialTheme.typography.labelMedium,
                         color = DustyRoseText,
                         maxLines = 1,
@@ -310,120 +318,103 @@ fun ChallengeDeckEmblem(
     intensity: ChallengeIntensity,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val cy = h / 2f
-        val stroke = Stroke(width = (w * 0.042f).coerceAtLeast(2.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h / 2f
+            val stroke = Stroke(
+                width = (w * 0.042f).coerceAtLeast(2.5f),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
 
-        when (intensity) {
-            ChallengeIntensity.SUAVE -> {
-                val leftWing = Path().apply {
-                    moveTo(cx - w * 0.12f, cy - h * 0.04f)
-                    cubicTo(cx - w * 0.36f, cy - h * 0.28f, cx - w * 0.46f, cy - h * 0.08f, cx - w * 0.28f, cy + h * 0.05f)
-                    cubicTo(cx - w * 0.40f, cy + h * 0.14f, cx - w * 0.24f, cy + h * 0.20f, cx - w * 0.12f, cy + h * 0.10f)
-                    close()
+            when (intensity) {
+                ChallengeIntensity.SUAVE -> {
+                    val leftWing = Path().apply {
+                        moveTo(cx - w * 0.12f, cy - h * 0.04f)
+                        cubicTo(cx - w * 0.36f, cy - h * 0.28f, cx - w * 0.46f, cy - h * 0.08f, cx - w * 0.28f, cy + h * 0.05f)
+                        cubicTo(cx - w * 0.40f, cy + h * 0.14f, cx - w * 0.24f, cy + h * 0.20f, cx - w * 0.12f, cy + h * 0.10f)
+                        close()
+                    }
+                    val rightWing = Path().apply {
+                        moveTo(cx + w * 0.12f, cy - h * 0.04f)
+                        cubicTo(cx + w * 0.36f, cy - h * 0.28f, cx + w * 0.46f, cy - h * 0.08f, cx + w * 0.28f, cy + h * 0.05f)
+                        cubicTo(cx + w * 0.40f, cy + h * 0.14f, cx + w * 0.24f, cy + h * 0.20f, cx + w * 0.12f, cy + h * 0.10f)
+                        close()
+                    }
+                    val heart = Path().apply {
+                        moveTo(cx, cy + h * 0.26f)
+                        cubicTo(cx - w * 0.28f, cy + h * 0.06f, cx - w * 0.26f, cy - h * 0.22f, cx, cy - h * 0.07f)
+                        cubicTo(cx + w * 0.26f, cy - h * 0.22f, cx + w * 0.28f, cy + h * 0.06f, cx, cy + h * 0.26f)
+                        close()
+                    }
+                    onDrawBehind {
+                        drawPath(leftWing, color = Color.White)
+                        drawPath(leftWing, color = InkBlack, style = stroke)
+                        drawPath(rightWing, color = Color.White)
+                        drawPath(rightWing, color = InkBlack, style = stroke)
+                        drawPath(heart, color = WingPink)
+                        drawPath(heart, color = InkBlack, style = stroke)
+                    }
                 }
-                val rightWing = Path().apply {
-                    moveTo(cx + w * 0.12f, cy - h * 0.04f)
-                    cubicTo(cx + w * 0.36f, cy - h * 0.28f, cx + w * 0.46f, cy - h * 0.08f, cx + w * 0.28f, cy + h * 0.05f)
-                    cubicTo(cx + w * 0.40f, cy + h * 0.14f, cx + w * 0.24f, cy + h * 0.20f, cx + w * 0.12f, cy + h * 0.10f)
-                    close()
-                }
-                drawPath(leftWing, color = Color.White)
-                drawPath(leftWing, color = InkBlack, style = stroke)
-                drawPath(rightWing, color = Color.White)
-                drawPath(rightWing, color = InkBlack, style = stroke)
 
-                val heart = Path().apply {
-                    moveTo(cx, cy + h * 0.26f)
-                    cubicTo(cx - w * 0.28f, cy + h * 0.06f, cx - w * 0.26f, cy - h * 0.22f, cx, cy - h * 0.07f)
-                    cubicTo(cx + w * 0.26f, cy - h * 0.22f, cx + w * 0.28f, cy + h * 0.06f, cx, cy + h * 0.26f)
-                    close()
+                ChallengeIntensity.INTERMEDIO -> {
+                    val r = w * 0.27f
+                    val centerOffset = Offset(cx, cy)
+                    val leftEyeTopLeft = Offset(cx - r * 0.55f, cy - r * 0.36f)
+                    val rightEyeTopLeft = Offset(cx + r * 0.17f, cy - r * 0.36f)
+                    val eyeSize = Size(r * 0.38f, r * 0.28f)
+                    val smileTopLeft = Offset(cx - r * 0.50f, cy - r * 0.02f)
+                    val smileSize = Size(r * 1.0f, r * 0.62f)
+                    val tongueCenter = Offset(cx - r * 0.48f, cy + r * 0.42f)
+                    onDrawBehind {
+                        drawCircle(color = EmojiYellow, radius = r, center = centerOffset)
+                        drawCircle(color = InkBlack, radius = r, center = centerOffset, style = stroke)
+                        drawArc(color = InkBlack, startAngle = 190f, sweepAngle = 160f, useCenter = false, topLeft = leftEyeTopLeft, size = eyeSize, style = stroke)
+                        drawArc(color = InkBlack, startAngle = 190f, sweepAngle = 160f, useCenter = false, topLeft = rightEyeTopLeft, size = eyeSize, style = stroke)
+                        drawArc(color = InkBlack, startAngle = 15f, sweepAngle = 150f, useCenter = false, topLeft = smileTopLeft, size = smileSize, style = stroke)
+                        drawCircle(color = EmojiYellow, radius = r * 0.22f, center = tongueCenter)
+                        drawCircle(color = InkBlack, radius = r * 0.22f, center = tongueCenter, style = stroke)
+                    }
                 }
-                drawPath(heart, color = WingPink)
-                drawPath(heart, color = InkBlack, style = stroke)
-            }
 
-            ChallengeIntensity.INTERMEDIO -> {
-                val r = w * 0.27f
-                drawCircle(color = EmojiYellow, radius = r, center = Offset(cx, cy))
-                drawCircle(color = InkBlack, radius = r, center = Offset(cx, cy), style = stroke)
-
-                drawArc(
-                    color = InkBlack,
-                    startAngle = 190f,
-                    sweepAngle = 160f,
-                    useCenter = false,
-                    topLeft = Offset(cx - r * 0.55f, cy - r * 0.36f),
-                    size = Size(r * 0.38f, r * 0.28f),
-                    style = stroke
-                )
-                drawArc(
-                    color = InkBlack,
-                    startAngle = 190f,
-                    sweepAngle = 160f,
-                    useCenter = false,
-                    topLeft = Offset(cx + r * 0.17f, cy - r * 0.36f),
-                    size = Size(r * 0.38f, r * 0.28f),
-                    style = stroke
-                )
-                drawArc(
-                    color = InkBlack,
-                    startAngle = 15f,
-                    sweepAngle = 150f,
-                    useCenter = false,
-                    topLeft = Offset(cx - r * 0.50f, cy - r * 0.02f),
-                    size = Size(r * 1.0f, r * 0.62f),
-                    style = stroke
-                )
-                drawCircle(
-                    color = EmojiYellow,
-                    radius = r * 0.22f,
-                    center = Offset(cx - r * 0.48f, cy + r * 0.42f)
-                )
-                drawCircle(
-                    color = InkBlack,
-                    radius = r * 0.22f,
-                    center = Offset(cx - r * 0.48f, cy + r * 0.42f),
-                    style = stroke
-                )
-            }
-
-            ChallengeIntensity.PICANTE_18 -> {
-                val leftHorn = Path().apply {
-                    moveTo(cx - w * 0.14f, cy - h * 0.11f)
-                    quadraticTo(cx - w * 0.25f, cy - h * 0.34f, cx - w * 0.10f, cy - h * 0.36f)
-                    quadraticTo(cx - w * 0.12f, cy - h * 0.22f, cx - w * 0.05f, cy - h * 0.13f)
-                    close()
+                ChallengeIntensity.PICANTE_18 -> {
+                    val leftHorn = Path().apply {
+                        moveTo(cx - w * 0.14f, cy - h * 0.11f)
+                        quadraticTo(cx - w * 0.25f, cy - h * 0.34f, cx - w * 0.10f, cy - h * 0.36f)
+                        quadraticTo(cx - w * 0.12f, cy - h * 0.22f, cx - w * 0.05f, cy - h * 0.13f)
+                        close()
+                    }
+                    val rightHorn = Path().apply {
+                        moveTo(cx + w * 0.14f, cy - h * 0.11f)
+                        quadraticTo(cx + w * 0.25f, cy - h * 0.34f, cx + w * 0.10f, cy - h * 0.36f)
+                        quadraticTo(cx + w * 0.12f, cy - h * 0.22f, cx + w * 0.05f, cy - h * 0.13f)
+                        close()
+                    }
+                    val tailPath = Path().apply {
+                        moveTo(cx + w * 0.04f, cy + h * 0.22f)
+                        cubicTo(cx + w * 0.34f, cy + h * 0.28f, cx + w * 0.34f, cy + h * 0.02f, cx + w * 0.26f, cy - h * 0.04f)
+                    }
+                    val heart = Path().apply {
+                        moveTo(cx, cy + h * 0.28f)
+                        cubicTo(cx - w * 0.30f, cy + h * 0.08f, cx - w * 0.28f, cy - h * 0.22f, cx, cy - h * 0.07f)
+                        cubicTo(cx + w * 0.28f, cy - h * 0.22f, cx + w * 0.30f, cy + h * 0.08f, cx, cy + h * 0.28f)
+                        close()
+                    }
+                    val devilHeartColor = Color(0xFF8C0818)
+                    onDrawBehind {
+                        drawPath(leftHorn, color = InkBlack)
+                        drawPath(rightHorn, color = InkBlack)
+                        drawPath(tailPath, color = InkBlack, style = stroke)
+                        drawPath(heart, color = devilHeartColor)
+                        drawPath(heart, color = InkBlack, style = stroke)
+                    }
                 }
-                val rightHorn = Path().apply {
-                    moveTo(cx + w * 0.14f, cy - h * 0.11f)
-                    quadraticTo(cx + w * 0.25f, cy - h * 0.34f, cx + w * 0.10f, cy - h * 0.36f)
-                    quadraticTo(cx + w * 0.12f, cy - h * 0.22f, cx + w * 0.05f, cy - h * 0.13f)
-                    close()
-                }
-                drawPath(leftHorn, color = InkBlack)
-                drawPath(rightHorn, color = InkBlack)
-
-                val tailPath = Path().apply {
-                    moveTo(cx + w * 0.04f, cy + h * 0.22f)
-                    cubicTo(cx + w * 0.34f, cy + h * 0.28f, cx + w * 0.34f, cy + h * 0.02f, cx + w * 0.26f, cy - h * 0.04f)
-                }
-                drawPath(tailPath, color = InkBlack, style = stroke)
-
-                val heart = Path().apply {
-                    moveTo(cx, cy + h * 0.28f)
-                    cubicTo(cx - w * 0.30f, cy + h * 0.08f, cx - w * 0.28f, cy - h * 0.22f, cx, cy - h * 0.07f)
-                    cubicTo(cx + w * 0.28f, cy - h * 0.22f, cx + w * 0.30f, cy + h * 0.08f, cx, cy + h * 0.28f)
-                    close()
-                }
-                drawPath(heart, color = Color(0xFF8C0818))
-                drawPath(heart, color = InkBlack, style = stroke)
             }
         }
-    }
+    )
 }
 
 @Composable
@@ -434,25 +425,33 @@ fun DieFace(
     accentColor: Color = CrimsonPrimary,
     modifier: Modifier = Modifier
 ) {
-    val tumbleLoop = rememberInfiniteTransition(label = "die_tumble")
-    val rollAngle by tumbleLoop.animateFloat(
-        initialValue = -18f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "die_roll_angle"
-    )
-    val rollBounce by tumbleLoop.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "die_roll_bounce"
-    )
+    val rollAngleState: State<Float>
+    val rollBounceState: State<Float>
+    if (isRolling) {
+        val tumbleLoop = rememberInfiniteTransition(label = "die_tumble")
+        rollAngleState = tumbleLoop.animateFloat(
+            initialValue = -18f,
+            targetValue = 18f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "die_roll_angle"
+        )
+        rollBounceState = tumbleLoop.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "die_roll_bounce"
+        )
+    } else {
+        rollAngleState = remember { mutableFloatStateOf(0f) }
+        rollBounceState = remember { mutableFloatStateOf(1f) }
+    }
+
     val landScale = remember { Animatable(1f) }
     LaunchedEffect(value, isRolling) {
         if (!isRolling && value != null) {
@@ -466,21 +465,16 @@ fun DieFace(
             )
         }
     }
-    val rotation by animateFloatAsState(
-        targetValue = if (isRolling) rollAngle else 0f,
-        animationSpec = tween(durationMillis = 90),
-        label = "die_tilt"
-    )
-    val activeScale = if (isRolling) rollBounce else landScale.value
 
     Surface(
         modifier = modifier
             .size(size)
             .graphicsLayer {
+                val activeScale = if (isRolling) rollBounceState.value else landScale.value
                 scaleX = activeScale
                 scaleY = activeScale
-            }
-            .rotate(rotation),
+                rotationZ = if (isRolling) rollAngleState.value else 0f
+            },
         shape = RoundedCornerShape(11.dp),
         color = VelvetWineElevated,
         border = BorderStroke(
@@ -780,6 +774,7 @@ fun ScoreboardModalSheet(
     onSetSound: (Boolean) -> Unit = {},
     onOpenTermsAndConsent: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenTermsAndConditions: () -> Unit = {},
     onSaveGithubRepo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenReleaseUrl: (String) -> Unit
@@ -794,16 +789,21 @@ fun ScoreboardModalSheet(
         mutableStateOf(effectiveGithubSlug)
     }
 
-    val leaderLoop = rememberInfiniteTransition(label = "scoreboard_leader_trophy")
-    val trophyPulse by leaderLoop.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 760, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scoreboard_trophy_scale"
-    )
+    val hasScoredLeader = (sortedPlayers.firstOrNull()?.score ?: 0) > 0
+    val trophyPulseState: State<Float> = if (hasScoredLeader) {
+        val leaderLoop = rememberInfiniteTransition(label = "scoreboard_leader_trophy")
+        leaderLoop.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.18f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 760, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "scoreboard_trophy_scale"
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -861,8 +861,9 @@ fun ScoreboardModalSheet(
                                         modifier = Modifier
                                             .size(22.dp)
                                             .graphicsLayer {
-                                                scaleX = trophyPulse
-                                                scaleY = trophyPulse
+                                                val sc = trophyPulseState.value
+                                                scaleX = sc
+                                                scaleY = sc
                                             }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -1110,20 +1111,41 @@ fun ScoreboardModalSheet(
                     }
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenPrivacyPolicy()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("scoreboard_privacy_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, VelvetBorder)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(18.dp), tint = QuitoGold)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Política de Privacidad", color = PearlText)
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenPrivacyPolicy()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scoreboard_privacy_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp), tint = QuitoGold)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Privacidad", color = PearlText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenTermsAndConditions()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scoreboard_terms_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, VelvetBorder)
+                    ) {
+                        Icon(Icons.Rounded.Gavel, contentDescription = null, modifier = Modifier.size(16.dp), tint = RoseGlow)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Condiciones", color = PearlText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -1372,22 +1394,27 @@ fun PrivacyPolicyDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "1. Ubicación aproximada (opcional): Si activas el GPS, se consulta tu zona en primer plano únicamente para adaptar la jerga regional de las cartas. Nunca se solicita ubicación en segundo plano ni se almacena historial de coordenadas.",
+                    text = "1. Protección estricto de menores (+18): Pacto Nocturno está dirigido exclusivamente a personas mayores de 18 años. No recopilamos, solicitamos ni almacenamos datos de menores; el año de nacimiento ingresado en la verificación inicial se valida localmente en tiempo real y no se guarda ni envía a ningún servidor.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText
                 )
                 Text(
-                    text = "2. Datos de jugadores y preferencias: Los nombres y puntajes viven únicamente durante la partida activa en tu dispositivo. Tus preferencias (vibración, región elegida y confirmación +18) se guardan de forma local.",
+                    text = "2. Ubicación aproximada (opcional): Si activas el GPS, se consulta tu zona en primer plano únicamente para adaptar la jerga regional de las cartas. Nunca se solicita ubicación en segundo plano ni se almacena historial de coordenadas.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText
                 )
                 Text(
-                    text = "3. Sin cuentas ni rastreo: Pacto Nocturno no vende información, no utiliza SDKs publicitarios ni recopila analíticas personales en servidores propios.",
+                    text = "3. Datos de jugadores y preferencias: Los nombres y puntajes viven únicamente durante la partida activa en tu dispositivo. Tus preferencias (sonido, vibración, región elegida y aceptación legal +18) se guardan de forma local.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "4. Sin cuentas, publicidad ni rastreo: Pacto Nocturno no vende información, no utiliza SDKs publicitarios ni recopila analíticas personales en servidores externos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DustyRoseText
                 )
                 Text(
-                    text = "4. Audiencia adulta (+18): Juego exclusivo para mayores de edad con consumo responsable y opción de bebidas sin alcohol.",
+                    text = "5. Consumo responsable: Recomendamos jugar con moderación o usar bebidas sin alcohol y respetar siempre los límites de cada persona.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DustyRoseText
                 )
@@ -1396,6 +1423,71 @@ fun PrivacyPolicyDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Entendido", color = QuitoGold)
+            }
+        }
+    )
+}
+
+/**
+ * Diálogo completo de Términos y Condiciones de Uso de Pacto Nocturno (+18).
+ */
+@Composable
+fun TermsAndConditionsDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelvetBurgundy,
+        titleContentColor = PearlText,
+        textContentColor = PearlText,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Gavel,
+                    contentDescription = null,
+                    tint = RoseGlow
+                )
+                Text("Términos y Condiciones")
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "1. Restricción de edad (+18): Queda estrictamente prohibido el acceso o uso de Pacto Nocturno a menores de 18 años (o menores de la mayoría de edad legal en su país). Si un participante es menor de edad, debe abandonar la aplicación de inmediato.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "2. Consentimiento y límites personales: Cada pregunta o reto en Modo Fiesta o Modo Parejas es voluntario. Todas las personas participantes deben aceptar libremente cualquier dinámica física o confesión; el rechazo debe respetarse sin presión ni coerción.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "3. Uso responsable y sustituto sin alcohol: Los shots o tragos indicados en las cartas son sugerencias lúdicas y pueden reemplazarse libremente por agua, jugos o bebidas sin alcohol. No conduzcas ni realices actividades de riesgo tras beber.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PearlText
+                )
+                Text(
+                    text = "4. Exención de responsabilidad: Los jugadores asumen la responsabilidad total por sus decisiones, su salud y su comportamiento durante la partida. El desarrollador no se responsabiliza por el uso indebido de la aplicación ni por el acceso fraudulento declarando una edad falsa.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+                Text(
+                    text = "5. Contenido y actualizaciones: Todas las cartas, jergas regionales y mecánicas son obra original de Pacto Nocturno y se ofrecen exclusivamente con fines de entretenimiento adulto.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DustyRoseText
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Aceptar y cerrar", color = QuitoGold)
             }
         }
     )

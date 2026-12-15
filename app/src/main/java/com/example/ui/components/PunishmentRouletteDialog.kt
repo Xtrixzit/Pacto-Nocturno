@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,6 +56,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -314,11 +316,11 @@ fun PunishmentRouletteDialog(
                     )
                 }
 
-                // Ruleta circular interactiva
+                // Ruleta circular interactiva (lee estados dentro del Canvas sin recomponer durante el giro)
                 InteractivePunishmentWheel(
                     options = options,
-                    rotationDegrees = rotationAnim.value,
-                    pointerKickDegrees = pointerKick.value,
+                    rotationState = rotationAnim.asState(),
+                    pointerKickState = pointerKick.asState(),
                     canInteract = canSpin,
                     isSpinning = isSpinning,
                     onFlickOrTapSpin = { clockwise -> triggerSpin(clockwise) },
@@ -400,8 +402,8 @@ fun PunishmentRouletteDialog(
 @Composable
 private fun InteractivePunishmentWheel(
     options: List<PunishmentSpinOption>,
-    rotationDegrees: Float,
-    pointerKickDegrees: Float,
+    rotationState: State<Float>,
+    pointerKickState: State<Float>,
     canInteract: Boolean,
     isSpinning: Boolean,
     onFlickOrTapSpin: (Boolean) -> Unit,
@@ -466,139 +468,152 @@ private fun InteractivePunishmentWheel(
             },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val diameter = size.minDimension
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val outerRadius = diameter * 0.455f
-            val wheelRadius = outerRadius * 0.90f
-            val topLeft = Offset(center.x - wheelRadius, center.y - wheelRadius)
-            val wheelSize = Size(wheelRadius * 2f, wheelRadius * 2f)
-            val sweep = if (options.isNotEmpty()) 360f / options.size else 360f
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val diameter = size.minDimension
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val outerRadius = diameter * 0.455f
+                    val wheelRadius = outerRadius * 0.90f
+                    val topLeft = Offset(center.x - wheelRadius, center.y - wheelRadius)
+                    val wheelSize = Size(wheelRadius * 2f, wheelRadius * 2f)
+                    val sweep = if (options.isNotEmpty()) 360f / options.size else 360f
 
-            // Resplandor exterior
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        CrimsonPrimary.copy(alpha = 0.42f),
-                        QuitoGold.copy(alpha = 0.14f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = outerRadius * 1.12f
-                ),
-                radius = outerRadius * 1.12f,
-                center = center
-            )
-
-            // Aro metálico exterior oscuro + borde dorado
-            drawCircle(
-                color = NightObsidian,
-                radius = outerRadius,
-                center = center
-            )
-            drawCircle(
-                brush = Brush.sweepGradient(
-                    colors = listOf(QuitoGold, CrimsonPrimary, QuitoGold, RoseGlow, QuitoGold),
-                    center = center
-                ),
-                radius = outerRadius,
-                center = center,
-                style = Stroke(width = 6.dp.toPx())
-            )
-
-            // Segmentos giratorios
-            rotate(degrees = rotationDegrees, pivot = center) {
-                options.forEachIndexed { index, _ ->
-                    val startAngle = index * sweep
-                    val sliceColor = sliceColors[index % sliceColors.size]
-                    drawArc(
-                        color = sliceColor,
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
-                        useCenter = true,
-                        topLeft = topLeft,
-                        size = wheelSize
+                    val outerGlowBrush = Brush.radialGradient(
+                        colors = listOf(
+                            CrimsonPrimary.copy(alpha = 0.42f),
+                            QuitoGold.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = outerRadius * 1.12f
                     )
-                    // Línea divisoria dorada entre segmentos
-                    val rad = startAngle * (PI.toFloat() / 180f)
-                    val endX = center.x + wheelRadius * cos(rad)
-                    val endY = center.y + wheelRadius * sin(rad)
-                    drawLine(
-                        color = QuitoGold.copy(alpha = 0.72f),
-                        start = center,
-                        end = Offset(endX, endY),
-                        strokeWidth = 2.dp.toPx()
+                    val outerRimBrush = Brush.sweepGradient(
+                        colors = listOf(QuitoGold, CrimsonPrimary, QuitoGold, RoseGlow, QuitoGold),
+                        center = center
                     )
+                    val rimStroke = Stroke(width = 6.dp.toPx())
+                    val innerRingStroke = Stroke(width = 2.2.dp.toPx())
+                    val dividerWidth = 2.dp.toPx()
+                    val pegRadius = 3.2.dp.toPx()
+                    val pegOrbit = outerRadius * 0.945f
 
-                    // Emoji + etiqueta corta centrados dentro del gajo
-                    val midAngle = startAngle + sweep / 2f
-                    val (emojiLayout, textLayout) = measuredSlices[index]
-                    rotate(degrees = midAngle + 90f, pivot = center) {
-                        drawText(
-                            textLayoutResult = emojiLayout,
-                            topLeft = Offset(
-                                x = center.x - emojiLayout.size.width / 2f,
-                                y = center.y - wheelRadius * 0.80f
-                            )
+                    val needleTipY = center.y - wheelRadius + 10.dp.toPx()
+                    val needleBaseY = center.y - outerRadius - 6.dp.toPx()
+                    val needlePivot = Offset(center.x, needleBaseY)
+                    val needleCapCenter = Offset(center.x, needleBaseY + 2.dp.toPx())
+                    val needleCapRadius = 5.5.dp.toPx()
+                    val needleStroke = Stroke(width = 2.dp.toPx())
+                    val pointerPath = Path().apply {
+                        moveTo(center.x, needleTipY)
+                        lineTo(center.x - 13.dp.toPx(), needleBaseY)
+                        lineTo(center.x + 13.dp.toPx(), needleBaseY)
+                        close()
+                    }
+
+                    onDrawBehind {
+                        val rotationDegrees = rotationState.value
+                        val pointerKickDegrees = pointerKickState.value
+
+                        // Resplandor exterior
+                        drawCircle(
+                            brush = outerGlowBrush,
+                            radius = outerRadius * 1.12f,
+                            center = center
                         )
-                        drawText(
-                            textLayoutResult = textLayout,
-                            topLeft = Offset(
-                                x = center.x - textLayout.size.width / 2f,
-                                y = center.y - wheelRadius * 0.56f
-                            )
+
+                        // Aro metálico exterior oscuro + borde dorado
+                        drawCircle(
+                            color = NightObsidian,
+                            radius = outerRadius,
+                            center = center
                         )
+                        drawCircle(
+                            brush = outerRimBrush,
+                            radius = outerRadius,
+                            center = center,
+                            style = rimStroke
+                        )
+
+                        // Segmentos giratorios
+                        rotate(degrees = rotationDegrees, pivot = center) {
+                            options.forEachIndexed { index, _ ->
+                                val startAngle = index * sweep
+                                val sliceColor = sliceColors[index % sliceColors.size]
+                                drawArc(
+                                    color = sliceColor,
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = true,
+                                    topLeft = topLeft,
+                                    size = wheelSize
+                                )
+                                val rad = startAngle * (PI.toFloat() / 180f)
+                                val endX = center.x + wheelRadius * cos(rad)
+                                val endY = center.y + wheelRadius * sin(rad)
+                                drawLine(
+                                    color = QuitoGold.copy(alpha = 0.72f),
+                                    start = center,
+                                    end = Offset(endX, endY),
+                                    strokeWidth = dividerWidth
+                                )
+
+                                val midAngle = startAngle + sweep / 2f
+                                val (emojiLayout, textLayout) = measuredSlices[index]
+                                rotate(degrees = midAngle + 90f, pivot = center) {
+                                    drawText(
+                                        textLayoutResult = emojiLayout,
+                                        topLeft = Offset(
+                                            x = center.x - emojiLayout.size.width / 2f,
+                                            y = center.y - wheelRadius * 0.80f
+                                        )
+                                    )
+                                    drawText(
+                                        textLayoutResult = textLayout,
+                                        topLeft = Offset(
+                                            x = center.x - textLayout.size.width / 2f,
+                                            y = center.y - wheelRadius * 0.56f
+                                        )
+                                    )
+                                }
+                            }
+
+                            val pegCount = options.size * 2
+                            val pegStep = 360f / pegCount
+                            for (i in 0 until pegCount) {
+                                val rad = (i * pegStep) * (PI.toFloat() / 180f)
+                                val px = center.x + pegOrbit * cos(rad)
+                                val py = center.y + pegOrbit * sin(rad)
+                                drawCircle(
+                                    color = if (i % 2 == 0) QuitoGold else RoseGlow,
+                                    radius = pegRadius,
+                                    center = Offset(px, py)
+                                )
+                            }
+                        }
+
+                        // Borde interior limpio del disco
+                        drawCircle(
+                            color = QuitoGold.copy(alpha = 0.85f),
+                            radius = wheelRadius,
+                            center = center,
+                            style = innerRingStroke
+                        )
+
+                        // Aguja superior fija con leve rebote al paso de cada división
+                        rotate(degrees = pointerKickDegrees, pivot = needlePivot) {
+                            drawPath(path = pointerPath, color = QuitoGold)
+                            drawPath(path = pointerPath, color = InkBlack, style = needleStroke)
+                            drawCircle(
+                                color = CrimsonPrimary,
+                                radius = needleCapRadius,
+                                center = needleCapCenter
+                            )
+                        }
                     }
                 }
-
-                // Clavijas doradas en cada división
-                val pegCount = options.size * 2
-                val pegStep = 360f / pegCount
-                val pegOrbit = outerRadius * 0.945f
-                for (i in 0 until pegCount) {
-                    val rad = (i * pegStep) * (PI.toFloat() / 180f)
-                    val px = center.x + pegOrbit * cos(rad)
-                    val py = center.y + pegOrbit * sin(rad)
-                    drawCircle(
-                        color = if (i % 2 == 0) QuitoGold else RoseGlow,
-                        radius = 3.2.dp.toPx(),
-                        center = Offset(px, py)
-                    )
-                }
-            }
-
-            // Borde interior limpio del disco
-            drawCircle(
-                color = QuitoGold.copy(alpha = 0.85f),
-                radius = wheelRadius,
-                center = center,
-                style = Stroke(width = 2.2.dp.toPx())
-            )
-
-            // Aguja superior fija con leve rebote al paso de cada división
-            val needleTipY = center.y - wheelRadius + 10.dp.toPx()
-            val needleBaseY = center.y - outerRadius - 6.dp.toPx()
-            val needlePivot = Offset(center.x, needleBaseY)
-            rotate(degrees = pointerKickDegrees, pivot = needlePivot) {
-                val pointerPath = Path().apply {
-                    moveTo(center.x, needleTipY)
-                    lineTo(center.x - 13.dp.toPx(), needleBaseY)
-                    lineTo(center.x + 13.dp.toPx(), needleBaseY)
-                    close()
-                }
-                drawPath(path = pointerPath, color = QuitoGold)
-                drawPath(
-                    path = pointerPath,
-                    color = InkBlack,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                drawCircle(
-                    color = CrimsonPrimary,
-                    radius = 5.5.dp.toPx(),
-                    center = Offset(center.x, needleBaseY + 2.dp.toPx())
-                )
-            }
-        }
+        )
 
         // Botón central táctil "GIRAR"
         Surface(
@@ -730,8 +745,8 @@ private fun PunishmentRouletteWheelPreview() {
         ) {
             InteractivePunishmentWheel(
                 options = options,
-                rotationDegrees = 18f,
-                pointerKickDegrees = 0f,
+                rotationState = remember { mutableFloatStateOf(18f) },
+                pointerKickState = remember { mutableFloatStateOf(0f) },
                 canInteract = true,
                 isSpinning = false,
                 onFlickOrTapSpin = {},
