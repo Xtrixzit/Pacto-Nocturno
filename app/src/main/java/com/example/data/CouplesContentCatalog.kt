@@ -6,12 +6,12 @@ import com.example.data.model.ChallengeType
 import com.example.data.model.QuitoChallenge
 
 /**
- * Catálogo exclusivo del **Modo Parejas** (48 cartas originales diseñadas para 2 jugadores a solas).
+ * Catálogo exclusivo del **Modo Parejas** (72 cartas originales diseñadas para 2 jugadores a solas).
  *
  * Distribución equilibrada:
- * - **Complicidad (`SUAVE`)**: 16 cartas (8 preguntas, 8 retos) · 1 shot.
- * - **Seducción (`INTERMEDIO`)**: 16 cartas (8 preguntas, 8 retos) · 2 shots.
- * - **Pasión +18 (`PICANTE_18`)**: 16 cartas (8 preguntas, 8 retos) · 3–4 shots (`isAdult18 = true`).
+ * - **Complicidad (`SUAVE`)**: 24 cartas (12 preguntas, 12 retos) · 1 shot.
+ * - **Seducción (`INTERMEDIO`)**: 24 cartas (12 preguntas, 12 retos) · 2 shots.
+ * - **Pasión +18 (`PICANTE_18`)**: 24 cartas (12 preguntas, 12 retos) · 3–4 shots (`isAdult18 = true`).
  *
  * Todas las cartas usan `{PAREJA}` para personalizar el texto con el nombre real del otro jugador
  * y evitan dinámicas de grupo o dados de selección de pareja (`requiresDiceRollPartner = false`).
@@ -20,7 +20,7 @@ object CouplesContentCatalog {
 
     val challenges: List<QuitoChallenge> = listOf(
         // =====================================================
-        // COMPLICIDAD — SUAVE EN PAREJA (16 CARTAS: 8 PREGUNTAS, 8 RETOS • 1 SHOT)
+        // COMPLICIDAD — SUAVE EN PAREJA (24 CARTAS: 12 PREGUNTAS, 12 RETOS • 1 SHOT)
         // =====================================================
         QuitoChallenge(
             id = "par_s_1",
@@ -156,9 +156,73 @@ object CouplesContentCatalog {
             shotsPenalty = 1,
             pointsReward = 10
         ),
+        QuitoChallenge(
+            id = "par_s_17",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "¿Qué manía o costumbre tierna de {PAREJA} te saca una sonrisa incluso cuando estás de mal humor?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_18",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Dibuja con la punta de tu dedo un corazón o una palabra corta en la espalda o palma de {PAREJA} hasta que logre adivinar qué pusiste.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_19",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Si hoy tuvieran que recrear desde cero su mejor cita nocturna, ¿qué comida, música y plan no podrían faltar con {PAREJA}?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_20",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Acércate a {PAREJA}, bésale suavemente ambas sienes y la punta de la nariz, y dile una cosa que admiras muchísimo de cómo te trata.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_21",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "¿Cuál fue el mensaje, foto o audio de {PAREJA} que más veces has vuelto a leer o escuchar a escondidas?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_22",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Susúrrale al oído a {PAREJA} con tu voz más cálida y seductora un cumplido sincero sobre cómo te hace sentir cuando te abraza.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_23",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "¿Qué aventura de viaje o escapada pendiente sueñas vivir a solas con {PAREJA} antes de que termine el año?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "par_s_24",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Entrelaza tus dedos con los de {PAREJA}, apoya tu frente contra la suya 15 segundos y cuéntale un deseo sencillo que quieres cumplirle esta semana.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
 
         // =====================================================
-        // SEDUCCIÓN — INTERMEDIO EN PAREJA (16 CARTAS: 8 PREGUNTAS, 8 RETOS • 2 SHOTS)
+        // SEDUCCIÓN — INTERMEDIO EN PAREJA (24 CARTAS: 12 PREGUNTAS, 12 RETOS • 2 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "par_i_1",
@@ -290,9 +354,73 @@ object CouplesContentCatalog {
             shotsPenalty = 2,
             pointsReward = 15
         ),
+        QuitoChallenge(
+            id = "par_i_17",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Qué parte de tu cuello, espalda o cintura responde más rápido cuando {PAREJA} te besa despacio antes de dormir?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_18",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Muerde suavemente el labio inferior de {PAREJA} por 2 segundos, suéltalo con una sonrisa y dale luego un beso lento de 10 segundos.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_19",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Cuál es el momento del día en que sientes más ganas de desvestir a {PAREJA} apenas cruzan la puerta?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_20",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Desliza tus labios muy cerca de la piel del cuello de {PAREJA} sin apenas tocarlo durante 12 segundos para probar cuánto aguanta sin abrazarte.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_21",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Qué prenda tuya le encanta ver puesta a {PAREJA} y qué gesto suyo te confirma que esta noche no quiere dormir temprano?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_22",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Toma un sorbo pequeño de tu {TRAGO}, acércate a {PAREJA} y bésale los labios lentamente para que pruebe el sabor contigo.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_23",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Si pudieras elegir una canción exacta para poner de fondo mientras besas sin prisa a {PAREJA}, ¿cuál elegirías y por qué?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "par_i_24",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Recuesta o inclina suavemente a {PAREJA}, sujétale ambas muñecas por encima de la cabeza 10 segundos y dale dos besos lentos donde más le guste.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
 
         // =====================================================
-        // PASIÓN +18 — EXTREMO EN PAREJA (16 CARTAS: 8 PREGUNTAS, 8 RETOS • 3-4 SHOTS)
+        // PASIÓN +18 — EXTREMO EN PAREJA (24 CARTAS: 12 PREGUNTAS, 12 RETOS • 3-4 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "par_p_1",
@@ -436,6 +564,80 @@ object CouplesContentCatalog {
             type = ChallengeType.RETO,
             intensity = ChallengeIntensity.PICANTE_18,
             prompt = "El Paraíso de Dos (+18): pónganse de pie o vayan al cuarto/espacio más cómodo por 5 minutos sin celular ni interrupciones donde todo está permitido entre tú y {PAREJA}, o toman 4 {TRAGOS} cada uno.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_17",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "¿Qué zona erógena tuya te gustaría que {PAREJA} explore con más calma, lengua y presión la próxima vez que estén en la cama?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_18",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Sin soltarle la mirada, desliza tu mano por debajo de la blusa o camisa de {PAREJA} y recorre su abdomen y espalda con caricias firmes durante 20 segundos.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_19",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Del 1 al 10, ¿qué tanto te excita que {PAREJA} tome el control total y te diga al oído exactamente cómo moverte?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_20",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Pega tu boca a la oreja de {PAREJA}, respira hondo y describe en 20 segundos y sin censura cómo te gustaría terminar la noche en la cama.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_21",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "¿Qué preliminar te hace perder la cabeza al instante con {PAREJA} y cuánto tiempo te gusta que dure antes de ir al plato fuerte?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_22",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Desabrocha o quita dos prendas (o accesorios grandes) de {PAREJA} usando solo una mano mientras con la otra mantienes su cuerpo pegado al tuyo.",
+            promptFemale = "Desabrocha o quita dos prendas (o accesorios grandes) de {PAREJA} usando solo una mano mientras con la otra lo mantienes pegado a tu cuerpo.",
+            promptMale = "Desabrocha o quita dos prendas (o accesorios grandes) de {PAREJA} usando solo una mano mientras con la otra la mantienes pegada a tu cuerpo.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_23",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "¿Cuál ha sido tu pensamiento más prohibido o atrevido sobre {PAREJA} mientras estaban rodeados de gente o en plena {FIESTA}?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "par_p_24",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Sesión Privada de 60 segundos (+18): apaga las luces o pon música baja y dedica un minuto entero a besar y acariciar a {PAREJA} sin reglas ni celular, o toman 4 {TRAGOS} cada uno.",
             shotsPenalty = 4,
             pointsReward = 30,
             isAdult18 = true

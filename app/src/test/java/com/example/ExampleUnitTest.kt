@@ -35,19 +35,13 @@ class ExampleUnitTest {
 
     @Test
     fun catalogHasAllThreeDecksGenderTargetsAndDicePartnerChallenges() {
-        assertEquals(81, QuitoContentCatalog.challenges.size)
+        assertEquals(120, QuitoContentCatalog.challenges.size)
+        assertEquals(120, QuitoContentCatalog.challenges.map { it.id }.toSet().size)
         ChallengeIntensity.entries.forEach { intensity ->
             val list = QuitoContentCatalog.challenges.filter { it.intensity == intensity }
-            val expectedCount = when (intensity) {
-                ChallengeIntensity.SUAVE -> 25
-                ChallengeIntensity.INTERMEDIO -> 25
-                ChallengeIntensity.PICANTE_18 -> 31
-            }
-            assertEquals("Expected exact count for $intensity", expectedCount, list.size)
-            assertTrue(
-                "Expected both PREGUNTA and RETO in $intensity",
-                list.any { it.type == ChallengeType.PREGUNTA } && list.any { it.type == ChallengeType.RETO }
-            )
+            assertEquals("Expected exact count for $intensity", 40, list.size)
+            assertEquals("Expected balanced 20 PREGUNTA in $intensity", 20, list.count { it.type == ChallengeType.PREGUNTA })
+            assertEquals("Expected balanced 20 RETO in $intensity", 20, list.count { it.type == ChallengeType.RETO })
             assertTrue(
                 "Expected female-targeted card in $intensity",
                 list.any { it.targetGender == ChallengeTargetGender.FEMENINO }
@@ -230,10 +224,10 @@ class ExampleUnitTest {
         )
 
         RegionalCatalog.allProfiles.forEach { profile ->
-            assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.displayTitle.lowercase())
-            assertFalse("Unexpected trademark reference in ${profile.id}", "profec" in profile.shortTitle.lowercase())
-            assertFalse("Unexpected old title in ${profile.id}", "chulla" in profile.displayTitle.lowercase())
-            assertFalse("Unexpected old title in ${profile.id}", "chulla" in profile.shortTitle.lowercase())
+            assertEquals("Expected fixed Pacto Nocturno title in ${profile.id}", "Pacto Nocturno", profile.displayTitle)
+            assertEquals("Expected fixed PACTO NOCTURNO short title in ${profile.id}", "PACTO NOCTURNO", profile.shortTitle)
+            assertTrue("Expected styleBadge in ${profile.id}", profile.styleBadge.isNotBlank())
+            assertTrue("Expected editionTag in ${profile.id}", profile.editionTag.isNotBlank())
             QuitoContentCatalog.challenges.forEach { card ->
                 PlayerGender.entries.forEach { gender ->
                     val rendered = card.promptFor(gender, profile)
@@ -242,6 +236,16 @@ class ExampleUnitTest {
                 }
             }
         }
+        // Verify regional slang still adapts distinctly per country/city
+        val mexico = RegionalCatalog.profileFor(RegionalStyleId.MEXICO)
+        val colombia = RegionalCatalog.profileFor(RegionalStyleId.COLOMBIA)
+        val argentina = RegionalCatalog.profileFor(RegionalStyleId.ARGENTINA)
+        val quito = RegionalCatalog.profileFor(RegionalStyleId.QUITO)
+        val espana = RegionalCatalog.profileFor(RegionalStyleId.ESPANA)
+        assertTrue(mexico.partyWord != colombia.partyWord)
+        assertTrue(argentina.friendTerm != quito.friendTerm)
+        assertTrue(colombia.partyZone != mexico.partyZone)
+        assertTrue(espana.drinkWordPlural != mexico.drinkWordPlural)
     }
 
     @Test
@@ -393,14 +397,14 @@ class ExampleUnitTest {
 
     @Test
     fun couplesCatalogAndRouletteAreCompleteAndCoupleExclusive() {
-        assertEquals(48, CouplesContentCatalog.challenges.size)
-        assertEquals(48, CouplesContentCatalog.challenges.map { it.id }.toSet().size)
+        assertEquals(72, CouplesContentCatalog.challenges.size)
+        assertEquals(72, CouplesContentCatalog.challenges.map { it.id }.toSet().size)
 
         ChallengeIntensity.entries.forEach { intensity ->
             val list = CouplesContentCatalog.challenges.filter { it.intensity == intensity }
-            assertEquals("Expected 16 couples cards for $intensity", 16, list.size)
-            assertEquals(8, list.count { it.type == ChallengeType.PREGUNTA })
-            assertEquals(8, list.count { it.type == ChallengeType.RETO })
+            assertEquals("Expected 24 couples cards for $intensity", 24, list.size)
+            assertEquals(12, list.count { it.type == ChallengeType.PREGUNTA })
+            assertEquals(12, list.count { it.type == ChallengeType.RETO })
 
             list.forEach { card ->
                 assertFalse("Couples card ${card.id} should not require dice partner roll", card.requiresDiceRollPartner)

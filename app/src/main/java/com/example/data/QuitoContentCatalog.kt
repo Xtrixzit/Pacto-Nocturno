@@ -6,18 +6,18 @@ import com.example.data.model.ChallengeType
 import com.example.data.model.QuitoChallenge
 
 /**
- * Catálogo estático de las 81 cartas oficiales de **Pacto Nocturno**.
+ * Catálogo estático de las 120 cartas oficiales de **Pacto Nocturno** (Modo Fiesta).
  *
- * Distribución validada por pruebas unitarias (`ExampleUnitTest`):
- * - **Azul (`SUAVE`)**: 25 cartas · 1 shot.
- * - **Verde (`INTERMEDIO`)**: 25 cartas · 2 shots.
- * - **Roja (`PICANTE_18`)**: 31 cartas · 3 a 4 shots (`isAdult18 = true`).
+ * Distribución equilibrada y validada por pruebas unitarias (`ExampleUnitTest`):
+ * - **Azul (`SUAVE`)**: 40 cartas (20 preguntas, 20 retos) · 1 shot.
+ * - **Verde (`INTERMEDIO`)**: 40 cartas (20 preguntas, 20 retos) · 2 shots.
+ * - **Roja (`PICANTE_18`)**: 40 cartas (20 preguntas, 20 retos extremos) · 3 a 4 shots (`isAdult18 = true`).
  *
  * Mantenimiento al agregar o editar cartas:
  * 1. Usar únicamente los marcadores soportados por [com.example.data.model.QuitoChallenge.promptFor]:
  *    `{ZONA}`, `{AUDIO_SALIDA}`, `{ACENTO}`, `{FIESTA}`, `{AMIGO}`, `{TRAGO}`, `{TRAGOS}`.
- *    Cualquier `{llave}` desconocida hará fallar `regionalCatalogResolvesGpsLocationsAndInterpolatesAll80CardsCleanly`.
- * 2. Respetar los conteos esperados (25 / 25 / 31 = 81) o actualizar las pruebas unitarias junto al texto de la UI.
+ *    Cualquier `{llave}` desconocida hará fallar las pruebas de interpolación regional.
+ * 2. Respetar los conteos esperados (40 / 40 / 40 = 120) o actualizar las pruebas unitarias junto al texto de la UI.
  * 3. Mantener lenguaje libre de marcas externas y evitar textos coercitivos (política Play Store +18).
  */
 object QuitoContentCatalog {
@@ -35,7 +35,7 @@ object QuitoContentCatalog {
 
     val challenges: List<QuitoChallenge> = listOf(
         // =====================================================
-        // CARTA AZUL — SUAVE (25 CARTAS: 13 PREGUNTAS, 12 RETOS • 1 SHOT)
+        // CARTA AZUL — SUAVE (40 CARTAS: 20 PREGUNTAS, 20 RETOS • 1 SHOT)
         // =====================================================
         QuitoChallenge(
             id = "az_1",
@@ -249,9 +249,135 @@ object QuitoContentCatalog {
             shotsPenalty = 1,
             pointsReward = 10
         ),
+        QuitoChallenge(
+            id = "az_26",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "¿Cuál ha sido la mentira más creativa que inventaste en casa o con tu pareja para escaparte a una {FIESTA} en {ZONA}?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_27",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Enseña el último sticker que enviaste por WhatsApp y represéntalo durante 8 segundos sin usar palabras.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_28",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Si alguien abriera tu carpeta de 'Borradores' en TikTok o Instagram ahora mismo, ¿qué video te daría más vergüenza explicar?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_29",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Convence en 15 segundos al jugador de tu izquierda de ir contigo hoy a {ZONA} usando {ACENTO}.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_30",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            targetGender = ChallengeTargetGender.FEMENINO,
+            prompt = "¿Qué frase típica dice un chico cuando intenta hacerse el interesante en una {FIESTA} que a ti te da risa al instante?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_31",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            targetGender = ChallengeTargetGender.MASCULINO,
+            prompt = "¿Cuál fue la mayor locura o gasto innecesario que hiciste por quedar bien en una cita que no pasó de ahí?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_32",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Tira los dados para elegir jugador: tú y ese {AMIGO} deben chocar las palmas y decir al mismo tiempo su defecto más gracioso cuando toman.",
+            shotsPenalty = 1,
+            pointsReward = 10,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "az_33",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Manda un mensaje a un amigo fuera de la mesa (sin chats privados) que solo diga: 'Mañana tenemos que hablar serio de lo que pasó...'",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_34",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "De toda la mesa, ¿quién desaparecería primero de una {FIESTA} para irse con alguien sin avisarle a nadie?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_35",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Actúa en cámara lenta cómo caminas y tratas de disimular cuando ya llevas varios {TRAGOS} encima.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_36",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            targetGender = ChallengeTargetGender.FEMENINO,
+            prompt = "Cuenta en 15 segundos la historia más absurda de una cita en la que supiste antes del minuto cinco que tenías que escapar.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_37",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            targetGender = ChallengeTargetGender.MASCULINO,
+            prompt = "Abre tu celular y muestra o lee el último meme, reel o audio gracioso que guardaste o reenviaste hoy.",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_38",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Cambia de silla con el jugador que tenga menos puntos en este momento y brinda diciendo en voz alta: '{AUDIO_SALIDA}'",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_39",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "¿Qué manía o costumbre rara tienes al volver tarde de una {FIESTA} que nadie de esta mesa se imagina?",
+            shotsPenalty = 1,
+            pointsReward = 10
+        ),
+        QuitoChallenge(
+            id = "az_40",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.SUAVE,
+            prompt = "Tira los dados para elegir jugador: hagan un duelo de miradas serias de 12 segundos; el primero en reír o parpadear paga 1 {TRAGO}.",
+            shotsPenalty = 1,
+            pointsReward = 10,
+            requiresDiceRollPartner = true
+        ),
 
         // =====================================================
-        // CARTA VERDE — PICARDÍA / TENSIÓN ADULTA (25 CARTAS: 14 PREGUNTAS, 11 RETOS • 2 SHOTS)
+        // CARTA VERDE — PICARDÍA / TENSIÓN ADULTA (40 CARTAS: 20 PREGUNTAS, 20 RETOS • 2 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "ve_1",
@@ -470,9 +596,135 @@ object QuitoContentCatalog {
             pointsReward = 15,
             requiresDiceRollPartner = true
         ),
+        QuitoChallenge(
+            id = "ve_26",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Quién de esta mesa tiene cara de inocente pero sospechas que es la persona más atrevida cuando se apagan las luces? Señálala y explica por qué.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_27",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Cuál fue la mayor locura por celos, orgullo o despecho que cometiste después de una {FIESTA} pasada de {TRAGOS}?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_28",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Tira los dados para elegir jugador: pasa suavemente tus dedos por su mandíbula o cuello y dile al oído qué te atrae de esa persona.",
+            shotsPenalty = 2,
+            pointsReward = 15,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ve_29",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Muéstrale a la mesa la última persona con la que compartiste ubicación de madrugada o con quien hablaste después de las 2 AM.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_30",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            targetGender = ChallengeTargetGender.FEMENINO,
+            prompt = "¿Qué parte del cuerpo de un chico te llama primero la atención en secreto cuando bailan pegados en una {FIESTA}?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_31",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            targetGender = ChallengeTargetGender.MASCULINO,
+            prompt = "¿Alguna vez quedaste con dos chicas diferentes la misma noche? Confiesa cómo salió la jugada y si te descubrieron.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_32",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Tira los dados para elegir jugador: acércate a 10 centímetros de su boca durante 10 segundos y susúrrale un secreto tuyo que casi nadie sepa.",
+            shotsPenalty = 2,
+            pointsReward = 15,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ve_33",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "¿Con qué persona de tu círculo cercano sentiste tanta tensión sexual que un par de {TRAGOS} más habrían terminado en beso?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_34",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Responde sin rodeos la pregunta picante más directa que invente el jugador de tu derecha en este momento.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_35",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Tira los dados para elegir jugador: dale un beso lento en la mejilla bien pegado a la comisura de los labios durante 4 segundos.",
+            shotsPenalty = 2,
+            pointsReward = 15,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ve_36",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Sin filtros: si hoy se fueran todos excepto tú y una persona más de esta mesa, ¿con quién te quedarías hasta el amanecer y por qué?",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_37",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Baila 15 segundos de forma provocativa manteniendo la mirada fija en la persona de la mesa que más curiosidad te despierta.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_38",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Revisa tus mensajes directos de Instagram y di en voz alta las iniciales de la última persona que te respondió una foto con fuego o corazón.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
+        QuitoChallenge(
+            id = "ve_39",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Tira los dados para elegir jugador: siéntate pegado/a hombro con hombro a esa persona y deja su mano sobre tu muslo hasta tu próximo turno.",
+            shotsPenalty = 2,
+            pointsReward = 15,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ve_40",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.INTERMEDIO,
+            prompt = "Confiesa frente a todos un beso prohibido o encuentro secreto que pasó después de salir de {ZONA} y nunca habías contado.",
+            shotsPenalty = 2,
+            pointsReward = 15
+        ),
 
         // =====================================================
-        // CARTA ROJA — PICANTE +18 EXTREMO (31 CARTAS: 12 PREGUNTAS, 19 RETOS • 3-4 SHOTS)
+        // CARTA ROJA — PICANTE +18 EXTREMO (40 CARTAS: 20 PREGUNTAS, 20 RETOS • 3-4 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "ro_1",
@@ -776,6 +1028,93 @@ object QuitoContentCatalog {
             type = ChallengeType.RETO,
             intensity = ChallengeIntensity.PICANTE_18,
             prompt = "El Paraíso (+18): tira los dados para elegir pareja. Ambos deben ir 5 minutos a solas a un cuarto o espacio privado donde todo es permitido entre los dos, o toman 4 {TRAGOS} cada uno.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true,
+            requiresDiceRollPartner = true
+        ),
+        QuitoChallenge(
+            id = "ro_32",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Verdad sin censura: ¿cuál fue el encuentro sexual más rápido o impulsivo que tuviste (en un carro, baño o balcón) y qué lo encendió?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_33",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Si esta noche no hubiera consecuencias mañana, ¿a qué persona de esta mesa desnudarías primero y qué parte de su cuerpo besarías sin prisa?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true,
+            requiresPartnerSelection = true
+        ),
+        QuitoChallenge(
+            id = "ro_34",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            targetGender = ChallengeTargetGender.FEMENINO,
+            prompt = "Confiesa sin filtros: ¿qué ritmo, caricia o toque exacto en el sexo previo o oral te hace perder por completo el control?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_35",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            targetGender = ChallengeTargetGender.MASCULINO,
+            prompt = "Sé 100% honesto: ¿cuál es tu fantasía más ardiente con lencería, tacones o un encuentro improvisado justo al volver de una {FIESTA}?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_36",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "¿Tuviste sexo o sexting intenso con alguien que jamás admitirías frente a tu grupo? Cuenta el detalle más picante sin revelar el nombre.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_37",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "Si tuvieras que elegir una noche sin frenos en {ZONA}: ¿repites con tu ex más fogoso o estrenas cama con alguien de esta mesa? Explica qué harían.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_38",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            targetGender = ChallengeTargetGender.FEMENINO,
+            prompt = "¿Qué frase sucia o mandato dicho al oído en la cama te prende de cero a cien al instante aunque frente al grupo te hagas la inocente?",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_39",
+            type = ChallengeType.PREGUNTA,
+            intensity = ChallengeIntensity.PICANTE_18,
+            targetGender = ChallengeTargetGender.MASCULINO,
+            prompt = "¿Alguna vez recibiste o enviaste una foto o video +18 justo antes de entrar a trabajar o a una reunión familiar? Cuenta cómo reaccionaste.",
+            shotsPenalty = 4,
+            pointsReward = 30,
+            isAdult18 = true
+        ),
+        QuitoChallenge(
+            id = "ro_40",
+            type = ChallengeType.RETO,
+            intensity = ChallengeIntensity.PICANTE_18,
+            prompt = "El Pacto del Silencio (+18): tira los dados para elegir pareja. Acérquense a centímetros, bésense el cuello por turnos durante 10 segundos y susúrrense qué se harían si la mesa se vaciara ahora, o ambos toman 4 {TRAGOS}.",
             shotsPenalty = 4,
             pointsReward = 30,
             isAdult18 = true,

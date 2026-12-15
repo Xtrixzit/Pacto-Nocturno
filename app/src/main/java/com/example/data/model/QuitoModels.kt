@@ -25,12 +25,12 @@ enum class GameMode(
     FIESTA(
         label = "Modo Fiesta",
         badge = "🎉 FIESTA",
-        subtitle = "Grupo (2 o más) • 81 cartas"
+        subtitle = "Grupo (2 o más) • 120 cartas"
     ),
     PAREJAS(
         label = "Modo Parejas",
         badge = "💘 PAREJAS",
-        subtitle = "Exclusivo 2 jugadores • 48 cartas íntimas"
+        subtitle = "Exclusivo 2 jugadores • 72 cartas íntimas"
     )
 }
 

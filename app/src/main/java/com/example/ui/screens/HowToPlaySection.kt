@@ -172,7 +172,7 @@ fun HowToPlaySection(
                     GuideStepRow(
                         icon = Icons.Rounded.Casino,
                         title = "1. Elige modo, nombres y tira los dados",
-                        detail = "Juega en Modo Fiesta (2+ personas, 81 cartas) o activa Modo Parejas 💘 (solo 2, 48 cartas íntimas). Detectamos el género del nombre y los dados deciden el orden (#1, #2, #3...)."
+                        detail = "Juega en Modo Fiesta (2+ personas, 120 cartas) o activa Modo Parejas 💘 (solo 2, 72 cartas íntimas). Detectamos el género del nombre y los dados deciden el orden (#1, #2, #3...)."
                     )
                     GuideStepRow(
                         icon = Icons.Rounded.Style,

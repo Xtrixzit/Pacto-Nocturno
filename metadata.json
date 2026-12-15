@@ -1,6 +1,6 @@
 {
   "name": "Pacto Nocturno",
-  "description": "Juego +18 de dados, 80 cartas por intensidad, shots y jerga adaptada por GPS según tu ciudad o país.",
+  "description": "Juego +18 de dados, 120 cartas de fiesta y 72 íntimas para pareja, shots y jerga adaptada según tu ciudad o país.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

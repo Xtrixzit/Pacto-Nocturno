@@ -77,8 +77,8 @@ import com.example.ui.theme.WingPink
 
 /**
  * Selector de modalidad de juego en sala:
- * - **Modo Fiesta**: grupos de 2 o más jugadores con el mazo clásico de 81 cartas.
- * - **Modo Parejas**: exclusivo para 2 personas con 48 cartas íntimas (Complicidad, Seducción y Pasión +18).
+ * - **Modo Fiesta**: grupos de 2 o más jugadores con el mazo clásico de 120 cartas.
+ * - **Modo Parejas**: exclusivo para 2 personas con 72 cartas íntimas (Complicidad, Seducción y Pasión +18).
  */
 @Composable
 fun GameModeSelectorCard(

@@ -218,9 +218,10 @@ fun ChullaVidaBoxHeader(
                         color = PearlText
                     )
                     val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
+                    val partyCap = regionalProfile.partyWord.replaceFirstChar { it.uppercase() }
                     val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
                     Text(
-                        text = "${locationSubtitle}Dados, Cartas y $drinkPluralCap",
+                        text = "${locationSubtitle}${regionalProfile.styleBadge} • $partyCap, Dados y $drinkPluralCap",
                         style = MaterialTheme.typography.labelMedium,
                         color = DustyRoseText,
                         maxLines = 1,
@@ -1174,7 +1175,7 @@ fun RegionStylePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "El título del juego y la jerga de las cartas se adaptan al lugar donde estés jugando.",
+                    text = "El juego siempre se llama Pacto Nocturno, pero la jerga, expresiones, bebidas y zonas nocturnas de las cartas se adaptan al país o ciudad donde estés jugando.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DustyRoseText
                 )
@@ -1235,12 +1236,12 @@ fun RegionStylePickerDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${profile.displayTitle} (${profile.defaultPlaceLabel})",
+                                    text = "${profile.defaultPlaceLabel} • ${profile.styleBadge}",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = PearlText
                                 )
                                 Text(
-                                    text = "${profile.styleBadge} • ${profile.partyWord} • ${profile.partyZone}",
+                                    text = "Jerga: ${profile.friendTerm} • ${profile.partyWord} • ${profile.drinkWordPlural} • ${profile.partyZone}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (selected) RoseGlow else DustyRoseText
                                 )
