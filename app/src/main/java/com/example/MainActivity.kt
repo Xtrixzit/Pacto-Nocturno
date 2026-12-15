@@ -70,6 +70,8 @@ fun ChullaVidaApp(
             onRollPlayerDice = viewModel::rollDiceForPlayer,
             onRollAllDice = viewModel::rollDiceForAllPlayers,
             onStartCardGame = viewModel::startCardGameWithDiceOrder,
+            onSelectGameMode = viewModel::setGameMode,
+            onTrimPlayersToCouple = viewModel::trimPlayersToCouple,
             onOpenDiceLobby = viewModel::openDiceLobby,
             onClearDiceRolls = viewModel::clearDiceRolls,
             onDrawCard = viewModel::drawCardFromDeck,

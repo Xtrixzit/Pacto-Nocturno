@@ -8,6 +8,7 @@ import com.example.data.UpdateCheckResult
 import com.example.data.model.ChallengeIntensity
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
+import com.example.data.model.GameMode
 import com.example.data.model.PlayerGender
 import com.example.ui.GameStage
 import com.example.ui.GameViewModel
@@ -151,5 +152,47 @@ class ExampleRobolectricTest {
             "https://github.com/franklin/Pacto-Nocturno/releases/download/v1.4/Pacto-Nocturno-v1.4.apk",
             res!!.release.apkDownloadUrl
         )
+    }
+
+    @Test
+    fun `couples mode enforces two players draws couples cards and formats partner name`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = GameViewModel(app)
+        vm.acceptAllConsentClauses()
+        vm.enterGameAfterConsent()
+        vm.continueFromHowToPlay()
+
+        vm.addPlayer("Camila", "🔥")
+        vm.addPlayer("Mateo", "🎲")
+        vm.addPlayer("Sofía", "💘")
+        assertEquals(3, vm.uiState.value.players.size)
+
+        vm.setGameMode(GameMode.PAREJAS)
+        assertEquals(GameMode.PAREJAS, vm.uiState.value.gameMode)
+        assertFalse(vm.uiState.value.canStartCardGame)
+
+        vm.trimPlayersToCouple()
+        assertEquals(2, vm.uiState.value.players.size)
+        assertTrue(vm.uiState.value.canStartCardGame)
+
+        // Adding a 3rd player is blocked while in Couples mode
+        vm.addPlayer("Diego", "⚡")
+        assertEquals(2, vm.uiState.value.players.size)
+
+        vm.startCardGameWithDiceOrder()
+        assertEquals(GameStage.PICK_CARD, vm.uiState.value.stage)
+
+        vm.drawCardFromDeck(ChallengeIntensity.PICANTE_18)
+        assertEquals(GameStage.REVEAL_CARD, vm.uiState.value.stage)
+        val drawn = vm.uiState.value.currentCard
+        assertNotNull(drawn)
+        assertTrue(drawn!!.id.startsWith("par_p_"))
+        val partnerName = vm.uiState.value.partnerPlayer!!.name
+        val rendered = drawn.promptFor(
+            gender = vm.uiState.value.activePlayer.gender,
+            profile = vm.uiState.value.regionalProfile,
+            partnerName = partnerName
+        )
+        assertFalse("Expected {PAREJA} to be interpolated", "{PAREJA}" in rendered)
     }
 }

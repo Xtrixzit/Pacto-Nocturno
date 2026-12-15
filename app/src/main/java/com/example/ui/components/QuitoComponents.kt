@@ -1,6 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -42,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +68,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -119,6 +129,17 @@ fun ChullaVidaBoxHeader(
     onRegionClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val headerLoop = rememberInfiniteTransition(label = "box_header_glow")
+    val burstAlpha by headerLoop.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.62f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "header_burst_alpha"
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -137,61 +158,75 @@ fun ChullaVidaBoxHeader(
                     Brush.verticalGradient(
                         listOf(VelvetWineElevated, VelvetBurgundy)
                     )
-                )
-                .padding(vertical = 16.dp, horizontal = 18.dp),
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val cx = size.width / 2f
-                val topY = 4f
-                val burstColor = RoseGlow.copy(alpha = 0.38f)
+            MenuSheenGlowOverlay(
+                accentColor = QuitoGold,
+                secondaryColor = RoseGlow,
+                cornerRadius = 24.dp,
+                sweepDurationMs = 4200,
+                borderWidth = 1.2.dp,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp, horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val cx = size.width / 2f
+                    val topY = 4f
+                    val burstColor = RoseGlow.copy(alpha = burstAlpha)
 
-                for (i in -5..5) {
-                    val angleX = cx + i * (size.width * 0.065f)
-                    val endX = cx + i * (size.width * 0.095f)
-                    drawLine(
-                        color = burstColor,
-                        start = Offset(angleX, topY),
-                        end = Offset(endX, 16f),
-                        strokeWidth = 2.2f,
-                        cap = StrokeCap.Round
-                    )
+                    for (i in -5..5) {
+                        val angleX = cx + i * (size.width * 0.065f)
+                        val endX = cx + i * (size.width * 0.095f)
+                        drawLine(
+                            color = burstColor,
+                            start = Offset(angleX, topY),
+                            end = Offset(endX, 16f),
+                            strokeWidth = 2.2f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    val pad = 8f
+                    val arm = 18f
+                    val bracketColor = QuitoGold.copy(alpha = (burstAlpha + 0.25f).coerceAtMost(0.95f))
+                    drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), 2.5f)
+                    drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), 2.5f)
+                    drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad - arm, pad), 2.5f)
+                    drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), 2.5f)
+                    drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), 2.5f)
+                    drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad, size.height - pad - arm), 2.5f)
+                    drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - arm, size.height - pad), 2.5f)
+                    drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - arm), 2.5f)
                 }
 
-                val pad = 8f
-                val arm = 18f
-                val bracketColor = QuitoGold.copy(alpha = 0.72f)
-                drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), 2.5f)
-                drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), 2.5f)
-                drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad - arm, pad), 2.5f)
-                drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), 2.5f)
-                drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), 2.5f)
-                drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad, size.height - pad - arm), 2.5f)
-                drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - arm, size.height - pad), 2.5f)
-                drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - arm), 2.5f)
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = regionalProfile.editionTag,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = RoseGlow,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = regionalProfile.displayTitle,
-                    style = MaterialTheme.typography.displayLarge,
-                    color = PearlText
-                )
-                val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
-                val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
-                Text(
-                    text = "${locationSubtitle}Dados, Cartas y $drinkPluralCap",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = DustyRoseText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = regionalProfile.editionTag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RoseGlow,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = regionalProfile.displayTitle,
+                        style = MaterialTheme.typography.displayLarge,
+                        color = PearlText
+                    )
+                    val drinkPluralCap = regionalProfile.drinkWordPlural.replaceFirstChar { it.uppercase() }
+                    val locationSubtitle = detectedPlaceLabel?.takeIf { it.isNotBlank() }?.let { "📍 $it • " } ?: ""
+                    Text(
+                        text = "${locationSubtitle}Dados, Cartas y $drinkPluralCap",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = DustyRoseText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -398,15 +433,52 @@ fun DieFace(
     accentColor: Color = CrimsonPrimary,
     modifier: Modifier = Modifier
 ) {
+    val tumbleLoop = rememberInfiniteTransition(label = "die_tumble")
+    val rollAngle by tumbleLoop.animateFloat(
+        initialValue = -18f,
+        targetValue = 18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "die_roll_angle"
+    )
+    val rollBounce by tumbleLoop.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "die_roll_bounce"
+    )
+    val landScale = remember { Animatable(1f) }
+    LaunchedEffect(value, isRolling) {
+        if (!isRolling && value != null) {
+            landScale.snapTo(1.22f)
+            landScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
     val rotation by animateFloatAsState(
-        targetValue = if (isRolling) 16f else 0f,
-        animationSpec = tween(durationMillis = 110),
+        targetValue = if (isRolling) rollAngle else 0f,
+        animationSpec = tween(durationMillis = 90),
         label = "die_tilt"
     )
+    val activeScale = if (isRolling) rollBounce else landScale.value
 
     Surface(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = activeScale
+                scaleY = activeScale
+            }
             .rotate(rotation),
         shape = RoundedCornerShape(11.dp),
         color = VelvetWineElevated,
@@ -721,6 +793,17 @@ fun ScoreboardModalSheet(
         mutableStateOf(effectiveGithubSlug)
     }
 
+    val leaderLoop = rememberInfiniteTransition(label = "scoreboard_leader_trophy")
+    val trophyPulse by leaderLoop.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 760, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scoreboard_trophy_scale"
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = VelvetBurgundy,
@@ -734,13 +817,15 @@ fun ScoreboardModalSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
-                Text("Marcador y Shots", style = MaterialTheme.typography.headlineMedium, color = PearlText)
-                Text(
-                    text = "Retos cumplidos: ${state.preferences.totalRetosDone} • Shots totales: ${state.preferences.totalShotsServed}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DustyRoseText
-                )
+            AnimatedMenuEntrance(menuKey = "scoreboard_sheet", index = 0) {
+                Column {
+                    Text("Marcador y Shots", style = MaterialTheme.typography.headlineMedium, color = PearlText)
+                    Text(
+                        text = "Retos cumplidos: ${state.preferences.totalRetosDone} • Shots totales: ${state.preferences.totalShotsServed}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DustyRoseText
+                    )
+                }
             }
 
             if (sortedPlayers.isEmpty()) {
@@ -751,59 +836,69 @@ fun ScoreboardModalSheet(
                 )
             } else {
                 sortedPlayers.forEachIndexed { idx, player ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = VelvetWineSurface,
-                        border = BorderStroke(1.dp, VelvetBorder)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (idx == 0 && player.score > 0) {
-                                Icon(
-                                    imageVector = Icons.Rounded.EmojiEvents,
-                                    contentDescription = "Líder",
-                                    tint = QuitoGold,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(text = player.avatarEmoji, fontSize = 22.sp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${player.name} (${player.gender.badge})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PearlText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val turnStr = player.turnOrder?.let { "Jugador #$it • " } ?: ""
-                                Text(
-                                    text = "$turnStr${QuitoRanks.getRankTitle(player.score)} • 🥃 ${player.shotsTaken} shots",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (player.shotsTaken > 0) RoseGlow else DustyRoseText
-                                )
-                            }
-                            Text(
-                                text = "${player.score} pts",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = QuitoGold
+                    AnimatedMenuEntrance(menuKey = "scoreboard_sheet", index = idx + 1) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = VelvetWineSurface,
+                            border = BorderStroke(
+                                width = if (idx == 0 && player.score > 0) 1.5.dp else 1.dp,
+                                color = if (idx == 0 && player.score > 0) QuitoGold.copy(alpha = 0.75f) else VelvetBorder
                             )
-                            if (!isCardLocked) {
-                                IconButton(
-                                    onClick = { onRemovePlayer(player.id) },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (idx == 0 && player.score > 0) {
                                     Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Quitar jugador",
-                                        tint = RoseGlow
+                                        imageVector = Icons.Rounded.EmojiEvents,
+                                        contentDescription = "Líder",
+                                        tint = QuitoGold,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .graphicsLayer {
+                                                scaleX = trophyPulse
+                                                scaleY = trophyPulse
+                                            }
                                     )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text(text = player.avatarEmoji, fontSize = 22.sp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${player.name} (${player.gender.badge})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = PearlText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val turnStr = player.turnOrder?.let { "Jugador #$it • " } ?: ""
+                                    Text(
+                                        text = "$turnStr${QuitoRanks.getRankTitle(player.score)} • 🥃 ${player.shotsTaken} shots",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (player.shotsTaken > 0) RoseGlow else DustyRoseText
+                                    )
+                                }
+                                Text(
+                                    text = "${player.score} pts",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = QuitoGold
+                                )
+                                if (!isCardLocked) {
+                                    IconButton(
+                                        onClick = { onRemovePlayer(player.id) },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Quitar jugador",
+                                            tint = RoseGlow
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -17,6 +17,23 @@ enum class ChallengeTargetGender {
     MASCULINO
 }
 
+enum class GameMode(
+    val label: String,
+    val badge: String,
+    val subtitle: String
+) {
+    FIESTA(
+        label = "Modo Fiesta",
+        badge = "🎉 FIESTA",
+        subtitle = "Grupo (2 o más) • 81 cartas"
+    ),
+    PAREJAS(
+        label = "Modo Parejas",
+        badge = "💘 PAREJAS",
+        subtitle = "Exclusivo 2 jugadores • 48 cartas íntimas"
+    )
+}
+
 /**
  * Detector automático de género gramatical a partir del primer nombre del jugador.
  *
@@ -330,18 +347,22 @@ data class QuitoChallenge(
 ) {
     /**
      * Construye el texto final de la carta combinando variante de género (`promptFemale` / `promptMale`)
-     * e interpolando las expresiones regionales del perfil activo (`{ZONA}`, `{FIESTA}`, `{TRAGO}`, etc.).
+     * e interpolando las expresiones regionales del perfil activo (`{ZONA}`, `{FIESTA}`, `{TRAGO}`, etc.)
+     * y el nombre de la pareja (`{PAREJA}`) en Modo Parejas.
      */
     fun promptFor(
         gender: PlayerGender,
-        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL)
+        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+        partnerName: String? = null
     ): String {
         val base = when (gender) {
             PlayerGender.FEMENINO -> promptFemale ?: prompt
             PlayerGender.MASCULINO -> promptMale ?: prompt
             PlayerGender.NEUTRO -> prompt
         }
+        val resolvedPartner = partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "tu pareja"
         return base
+            .replace("{PAREJA}", resolvedPartner)
             .replace("{ZONA}", profile.partyZone)
             .replace("{AUDIO_SALIDA}", profile.partyCallout)
             .replace("{ACENTO}", profile.accentChallenge)

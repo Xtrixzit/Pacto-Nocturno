@@ -29,12 +29,14 @@
 1. **Verificación +18 y Consentimiento:** En el primer inicio todos los participantes confirman mayoría de edad (+18), términos y respeto absoluto de límites personales.
 2. **Registro de Mesa y Detección de Género:** Se ingresan los nombres de los jugadores. La app detecta automáticamente el género gramatical (`NameGenderDetector`, editable manualmente) para redactar preguntas con concordancia correcta y equilibrar emparejamientos.
 3. **Dados de Orden:** Cada participante lanza los dados para asignar su número de jugador (`#1`, `#2`, `#3`...) y establecer el orden de turnos.
-4. **Elección de Intensidad (81 Cartas Originales):** En su turno, el jugador elige entre tres mazos (puntos escalados a la meta; valores para meta de 100 pts):
-   - 🔵 **Azul — Suave** (25 cartas · 1 shot si se rechaza · +10 a 12 pts si se cumple).
-   - 🟢 **Verde — Intermedio / Adulto** (25 cartas · 2 shots si se rechaza · +12 a 16 pts si se cumple).
-   - 🔴 **Roja — Picante +18** (31 cartas · 3 a 4 shots si se rechaza · +17 a 20 pts si se cumple).
-5. **Regla Sin Vuelta Atrás:** Una vez destapada la carta, no se puede retroceder ni cambiar de nivel; se cumple la pregunta/reto (suma puntos) o se toman los shots correspondientes (sin sumar puntos).
-6. **Retos de Pareja con Dados:** Ciertas cartas activan una tirada de dados adicional en mesa para elegir aleatoriamente al compañero del reto (con ponderación configurable del 75% hacia el género opuesto cuando la mesa es mixta).
+4. **Dos Modalidades (Fiesta o Parejas 💘):**
+   - **🎉 Modo Fiesta (81 Cartas):** Para grupos de 2 o más jugadores, con tres mazos por intensidad (valores para meta de 100 pts):
+     - 🔵 **Azul — Suave** (25 cartas · 1 shot si se rechaza · +10 a 12 pts si se cumple).
+     - 🟢 **Verde — Intermedio / Adulto** (25 cartas · 2 shots si se rechaza · +12 a 16 pts si se cumple).
+     - 🔴 **Roja — Picante +18** (31 cartas · 3 a 4 shots si se rechaza · +17 a 20 pts si se cumple · probabilidad 50/50 entre pregunta y reto extremo).
+   - **💘 Modo Parejas (48 Cartas Íntimas Exclusivas):** Diseñado únicamente para **2 jugadores** a solas, personalizando cada carta y ruleta con el nombre de tu pareja en 3 niveles: **Complicidad** (16), **Seducción** (16) y **Pasión +18** (16).
+5. **Regla Sin Vuelta Atrás:** Una vez destapada la carta, no se puede retroceder ni cambiar de nivel; se cumple la pregunta/reto (suma puntos), se gira la ruleta de castigos +18 o se toman los shots correspondientes (sin sumar puntos).
+6. **Retos de Pareja con Dados (Modo Fiesta):** Ciertas cartas grupales activan una tirada de dados adicional en mesa para elegir aleatoriamente al compañero del reto (con ponderación configurable del 75% hacia el género opuesto cuando la mesa es mixta).
 7. **Meta y Ganador:** El primer jugador en alcanzar la meta de puntos (100 pts por defecto, ajustable) —o el líder al finalizar manualmente— gana la partida.
 
 ### Capturas Reales de la App
@@ -100,7 +102,8 @@ El archivo **`Pacto-Nocturno.apk`** en la raíz del repositorio es la aplicació
 | :--- | :--- |
 | `app/src/main/java/com/example/MainActivity.kt` | Actividad principal Edge-to-Edge y solicitud de permiso `ACCESS_COARSE_LOCATION`. |
 | `app/src/main/java/com/example/ui/GameViewModel.kt` | Máquina de estados (`GameStage`), turnos, dados, bloqueo de carta revelada y preferencias. |
-| `app/src/main/java/com/example/data/QuitoContentCatalog.kt` | Catálogo original de 81 cartas (Azul / Verde / Roja) y marcadores regionales. |
+| `app/src/main/java/com/example/data/QuitoContentCatalog.kt` | Catálogo original de 81 cartas para Modo Fiesta (Azul / Verde / Roja) y marcadores regionales. |
+| `app/src/main/java/com/example/data/CouplesContentCatalog.kt` | Catálogo exclusivo de 48 cartas íntimas para Modo Parejas (Complicidad / Seducción / Pasión +18). |
 | `app/src/main/java/com/example/data/RegionalStyleManager.kt` | Perfiles regionales (10 zonas) y detección geográfica en primer plano. |
 | `app/src/main/java/com/example/data/model/QuitoModels.kt` | Modelos de jugador, detector de género, selector ponderado de pareja y puntuación. |
 | `app/src/main/java/com/example/data/PreferencesRepository.kt` | Persistencia local en Jetpack DataStore (consentimiento +18, meta, región). |

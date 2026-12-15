@@ -26,19 +26,29 @@ data class PunishmentSpinOption(
     val extraShots: Int = 0
 ) {
     fun resolvedTitle(
-        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL)
-    ): String = interpolate(title, profile)
+        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+        partnerName: String? = null
+    ): String = interpolate(title, profile, partnerName)
 
     fun resolvedDescription(
-        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL)
-    ): String = interpolate(description, profile)
+        profile: RegionalProfile = RegionalCatalog.profileFor(RegionalStyleId.GLOBAL),
+        partnerName: String? = null
+    ): String = interpolate(description, profile, partnerName)
 
-    private fun interpolate(text: String, profile: RegionalProfile): String = text
-        .replace("{ZONA}", profile.partyZone)
-        .replace("{FIESTA}", profile.partyWord)
-        .replace("{AMIGO}", profile.friendTerm)
-        .replace("{TRAGO}", profile.drinkWordSingular)
-        .replace("{TRAGOS}", profile.drinkWordPlural)
+    private fun interpolate(
+        text: String,
+        profile: RegionalProfile,
+        partnerName: String?
+    ): String {
+        val resolvedPartner = partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "tu pareja"
+        return text
+            .replace("{PAREJA}", resolvedPartner)
+            .replace("{ZONA}", profile.partyZone)
+            .replace("{FIESTA}", profile.partyWord)
+            .replace("{AMIGO}", profile.friendTerm)
+            .replace("{TRAGO}", profile.drinkWordSingular)
+            .replace("{TRAGOS}", profile.drinkWordPlural)
+    }
 }
 
 /**
@@ -119,6 +129,86 @@ object PunishmentRouletteCatalog {
             extraShots = 1
         )
     )
+
+    val couplesOptions: List<PunishmentSpinOption> = listOf(
+        PunishmentSpinOption(
+            id = "cup_prenda_intima",
+            wheelEmoji = "👙",
+            wheelShortLabel = "Prenda",
+            title = "Prenda Fuera",
+            description = "Quítate una prenda o accesorio que {PAREJA} elija y quédate así durante los próximos 3 turnos.",
+            category = PunishmentCategory.PRENDA,
+            extraShots = 0
+        ),
+        PunishmentSpinOption(
+            id = "cup_trago_piel",
+            wheelEmoji = "🥃",
+            wheelShortLabel = "2 Tragos",
+            title = "2 {TRAGOS} en Piel",
+            description = "Toma 2 {TRAGOS} seguidos mientras {PAREJA} apoya sus labios suavemente en tu cuello.",
+            category = PunishmentCategory.CASTIGO,
+            extraShots = 2
+        ),
+        PunishmentSpinOption(
+            id = "cup_confesion_oido",
+            wheelEmoji = "🔥",
+            wheelShortLabel = "Al Oído",
+            title = "Confesión Sin Filtro",
+            description = "{PAREJA} te hace una pregunta íntima al oído; respóndela sin rodeos o pagas 2 {TRAGOS}.",
+            category = PunishmentCategory.PRENDA,
+            extraShots = 0
+        ),
+        PunishmentSpinOption(
+            id = "cup_ley_contacto",
+            wheelEmoji = "💋",
+            wheelShortLabel = "Pegados",
+            title = "Sin Soltarse",
+            description = "Durante los próximos 2 turnos deben jugar abrazados o con una mano tocando la piel de {PAREJA}.",
+            category = PunishmentCategory.REGLA,
+            extraShots = 0
+        ),
+        PunishmentSpinOption(
+            id = "cup_masaje_lento",
+            wheelEmoji = "✨",
+            wheelShortLabel = "Masaje",
+            title = "Mimo de 20s",
+            description = "Dale a {PAREJA} un masaje lento y sensual de 20 segundos en cuello, espalda o muslos.",
+            category = PunishmentCategory.PRENDA,
+            extraShots = 0
+        ),
+        PunishmentSpinOption(
+            id = "cup_beso_prolongado",
+            wheelEmoji = "❤️‍🔥",
+            wheelShortLabel = "Beso 10s",
+            title = "Beso de Castigo",
+            description = "Dale a {PAREJA} un beso profundo y sin prisa de 10 segundos para sellar el turno.",
+            category = PunishmentCategory.PRENDA,
+            extraShots = 0
+        ),
+        PunishmentSpinOption(
+            id = "cup_shot_cruzado",
+            wheelEmoji = "⚡",
+            wheelShortLabel = "2 Tragos",
+            title = "2 {TRAGOS} Cruzados",
+            description = "Toma 2 {TRAGOS} brindando a centímetros de la boca de {PAREJA} sin romper el contacto visual.",
+            category = PunishmentCategory.CASTIGO,
+            extraShots = 2
+        ),
+        PunishmentSpinOption(
+            id = "cup_deseo_libre",
+            wheelEmoji = "👑",
+            wheelShortLabel = "Deseo",
+            title = "Deseo de {PAREJA}",
+            description = "{PAREJA} elige un mini reto exprés de 15 segundos a solas que debes cumplir ahora mismo.",
+            category = PunishmentCategory.REGLA,
+            extraShots = 0
+        )
+    )
+
+    fun optionsFor(gameMode: GameMode): List<PunishmentSpinOption> = when (gameMode) {
+        GameMode.FIESTA -> options
+        GameMode.PAREJAS -> couplesOptions
+    }
 }
 
 /**

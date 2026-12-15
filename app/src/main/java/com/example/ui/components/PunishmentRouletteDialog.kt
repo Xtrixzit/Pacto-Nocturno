@@ -78,6 +78,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.RegionalCatalog
 import com.example.data.RegionalProfile
 import com.example.data.RegionalStyleId
+import com.example.data.model.GameMode
 import com.example.data.model.Player
 import com.example.data.model.PunishmentRouletteCatalog
 import com.example.data.model.PunishmentRouletteGeometry
@@ -119,9 +120,11 @@ fun PunishmentRouletteDialog(
     onWheelTick: () -> Unit,
     onSpinLanded: (PunishmentSpinOption) -> Unit,
     onConfirmPunishment: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    gameMode: GameMode = GameMode.FIESTA,
+    partnerName: String? = null
 ) {
-    val options = remember { PunishmentRouletteCatalog.options }
+    val options = remember(gameMode) { PunishmentRouletteCatalog.optionsFor(gameMode) }
     val scope = rememberCoroutineScope()
     val rotationAnim = remember { Animatable(0f) }
     val pointerKick = remember { Animatable(0f) }
@@ -229,7 +232,11 @@ fun PunishmentRouletteDialog(
                         border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.7f))
                     ) {
                         Text(
-                            text = "🎡 RULETA DE CASTIGOS +18",
+                            text = if (gameMode == GameMode.PAREJAS) {
+                                "💘 RULETA DE PAREJA +18"
+                            } else {
+                                "🎡 RULETA DE CASTIGOS +18"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = QuitoGold,
                             fontWeight = FontWeight.Bold,
@@ -269,6 +276,8 @@ fun PunishmentRouletteDialog(
                     Text(
                         text = if (selectedPunishment == null) {
                             "¿Pasas o fallaste el +18? Gira o desliza la ruleta para revelar tu castigo."
+                        } else if (gameMode == GameMode.PAREJAS) {
+                            "Prenda asignada en pareja. Cúmplela para pasar al siguiente turno (0 pts)."
                         } else {
                             "Castigo asignado. Cúmplelo en la mesa para pasar al siguiente turno (0 pts)."
                         },
@@ -290,7 +299,7 @@ fun PunishmentRouletteDialog(
                     Text(
                         text = when {
                             selectedPunishment != null ->
-                                "${selectedPunishment.wheelEmoji} ${selectedPunishment.resolvedTitle(regionalProfile)}"
+                                "${selectedPunishment.wheelEmoji} ${selectedPunishment.resolvedTitle(regionalProfile, partnerName)}"
                             isSpinning ->
                                 "${currentPointerOption.wheelEmoji} ${currentPointerOption.wheelShortLabel}"
                             else ->
@@ -329,6 +338,7 @@ fun PunishmentRouletteDialog(
                     PunishmentOutcomeCard(
                         option = outcome,
                         regionalProfile = regionalProfile,
+                        partnerName = partnerName,
                         modifier = Modifier.testTag("punishment_result_card")
                     )
                 }
@@ -619,6 +629,7 @@ private fun InteractivePunishmentWheel(
 private fun PunishmentOutcomeCard(
     option: PunishmentSpinOption,
     regionalProfile: RegionalProfile,
+    partnerName: String? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -686,7 +697,7 @@ private fun PunishmentOutcomeCard(
             }
 
             Text(
-                text = "${option.wheelEmoji} ${option.resolvedTitle(regionalProfile)}",
+                text = "${option.wheelEmoji} ${option.resolvedTitle(regionalProfile, partnerName)}",
                 style = MaterialTheme.typography.titleLarge,
                 color = PearlText,
                 fontWeight = FontWeight.Bold,
@@ -694,7 +705,7 @@ private fun PunishmentOutcomeCard(
             )
 
             Text(
-                text = option.resolvedDescription(regionalProfile),
+                text = option.resolvedDescription(regionalProfile, partnerName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = DustyRoseText,
                 textAlign = TextAlign.Center

@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.CouplesContentCatalog
 import com.example.data.GitHubRepoSlugParser
 import com.example.data.GitHubUpdateChecker
 import com.example.data.QuitoContentCatalog
@@ -13,6 +14,7 @@ import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ChallengeType
 import com.example.data.model.ConsentAgreement
+import com.example.data.model.GameMode
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
 import com.example.data.model.PlayerGender
@@ -387,5 +389,67 @@ class ExampleUnitTest {
             assertEquals("Expected 50% questions for $gender", 50, questionCount)
             assertEquals("Expected 50% extreme dares for $gender", 50, dareCount)
         }
+    }
+
+    @Test
+    fun couplesCatalogAndRouletteAreCompleteAndCoupleExclusive() {
+        assertEquals(48, CouplesContentCatalog.challenges.size)
+        assertEquals(48, CouplesContentCatalog.challenges.map { it.id }.toSet().size)
+
+        ChallengeIntensity.entries.forEach { intensity ->
+            val list = CouplesContentCatalog.challenges.filter { it.intensity == intensity }
+            assertEquals("Expected 16 couples cards for $intensity", 16, list.size)
+            assertEquals(8, list.count { it.type == ChallengeType.PREGUNTA })
+            assertEquals(8, list.count { it.type == ChallengeType.RETO })
+
+            list.forEach { card ->
+                assertFalse("Couples card ${card.id} should not require dice partner roll", card.requiresDiceRollPartner)
+                val lowerPrompt = card.prompt.lowercase()
+                assertFalse("Unexpected group wording in ${card.id}", "esta mesa" in lowerPrompt)
+                assertFalse("Unexpected permiso wording in ${card.id}", "permiso previo" in lowerPrompt)
+                assertFalse("Unexpected mutuo acuerdo wording in ${card.id}", "mutuo acuerdo" in lowerPrompt)
+                assertFalse("Unexpected consentido wording in ${card.id}", "consentido" in lowerPrompt)
+
+                RegionalCatalog.allProfiles.forEach { profile ->
+                    PlayerGender.entries.forEach { gender ->
+                        val rendered = card.promptFor(gender, profile, partnerName = "Valentina")
+                        assertFalse("Unreplaced placeholder in ${card.id}: $rendered", "{" in rendered || "}" in rendered)
+                        assertTrue(rendered.isNotBlank())
+                    }
+                }
+            }
+        }
+
+        val couplesRoulette = PunishmentRouletteCatalog.optionsFor(GameMode.PAREJAS)
+        assertEquals(8, couplesRoulette.size)
+        assertEquals(8, couplesRoulette.map { it.id }.toSet().size)
+        RegionalCatalog.allProfiles.forEach { profile ->
+            couplesRoulette.forEach { opt ->
+                val title = opt.resolvedTitle(profile, partnerName = "Mateo")
+                val desc = opt.resolvedDescription(profile, partnerName = "Mateo")
+                assertFalse("Unreplaced placeholder in couples roulette ${opt.id} title", "{" in title || "}" in title)
+                assertFalse("Unreplaced placeholder in couples roulette ${opt.id} desc", "{" in desc || "}" in desc)
+                assertTrue(title.isNotBlank() && desc.isNotBlank())
+            }
+        }
+
+        // Strict 50/50 check for Couples +18 deck as well
+        val usedCouples = mutableSetOf<String>()
+        var qCount = 0
+        var rCount = 0
+        for (step in 0 until 60) {
+            val roll = (step + 0.5) / 60.0
+            val drawn = ChallengeDeckSelector.pickChallenge(
+                intensity = ChallengeIntensity.PICANTE_18,
+                activeGender = PlayerGender.FEMENINO,
+                allChallenges = CouplesContentCatalog.challenges,
+                usedCardIds = usedCouples,
+                typeRoll = roll,
+                itemPicker = { it.firstOrNull() }
+            )
+            if (drawn.type == ChallengeType.PREGUNTA) qCount++ else rCount++
+        }
+        assertEquals(30, qCount)
+        assertEquals(30, rCount)
     }
 }

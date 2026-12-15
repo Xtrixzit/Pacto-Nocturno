@@ -251,15 +251,15 @@ object QuitoContentCatalog {
         ),
 
         // =====================================================
-        // CARTA VERDE — INTERMEDIO / ADULTOS (25 CARTAS: 13 PREGUNTAS, 12 RETOS • 2 SHOTS)
+        // CARTA VERDE — PICARDÍA / TENSIÓN ADULTA (25 CARTAS: 14 PREGUNTAS, 11 RETOS • 2 SHOTS)
         // =====================================================
         QuitoChallenge(
             id = "ve_1",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Alguna vez saliste o te besaste con alguien solo por despecho o por haber tomado de más?",
-            promptFemale = "¿Alguna vez saliste o te besaste con alguien solo por despecho o por haber tomado de más? ¿Te arrepentiste?",
-            promptMale = "¿Alguna vez saliste o te besaste con alguien solo por despecho o por haber tomado de más? ¿Te arrepentiste?",
+            prompt = "De quienes están sentados en esta mesa, ¿con quién sientes más tensión o química escondida cuando llevan un par de {TRAGOS}?",
+            promptFemale = "De quienes están sentados en esta mesa, ¿con quién sientes más tensión o química escondida cuando llevas un par de {TRAGOS}?",
+            promptMale = "De quienes están sentados en esta mesa, ¿con quién sientes más tensión o química escondida cuando llevas un par de {TRAGOS}?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -267,9 +267,9 @@ object QuitoContentCatalog {
             id = "ve_2",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo si te escribe '¿estás libre?' a las 2 AM?",
-            promptFemale = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo si te escribe '¿estás despierta?' a las 2 AM?",
-            promptMale = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo si te escribe '¿estás despierto?' a las 2 AM?",
+            prompt = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo en la cama si te escribe '¿estás libre?' a las 2 AM? Di iniciales o una pista obvia.",
+            promptFemale = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo en la cama si te escribe '¿estás despierta?' a las 2 AM? Di iniciales o una pista obvia.",
+            promptMale = "¿Con qué ex o 'casi algo' volverías a caer hoy mismo en la cama si te escribe '¿estás despierto?' a las 2 AM? Di iniciales o una pista obvia.",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -285,7 +285,7 @@ object QuitoContentCatalog {
             id = "ve_4",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "Señala sin miedo a la persona de esta mesa que crees que mejor besa y explica por qué.",
+            prompt = "Sin diplomacia: señala a la persona de esta mesa que crees que mejor besa y confiesa a quién le aceptarías un beso robado esta noche.",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -303,7 +303,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.FEMENINO,
-            prompt = "¿Alguna vez te atrajo el novio o ex de una amiga cercana? Cuenta la verdad sin filtros.",
+            prompt = "Confiesa sin filtros: ¿qué es lo más prohibido o atrevido que hiciste en una {FIESTA} (o con el ex de una amiga) que hasta hoy casi nadie sabe?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -312,7 +312,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.MASCULINO,
-            prompt = "¿Alguna vez te atrajo la novia o ex de un {AMIGO} cercano? Cuenta la verdad sin filtros.",
+            prompt = "Confiesa sin filtros: ¿qué es lo más prohibido o atrevido que pasó entre tú y alguien de tu círculo de amigos que juraron llevarse a la tumba?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -329,7 +329,7 @@ object QuitoContentCatalog {
             id = "ve_9",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Qué es lo más atrevido que hiciste en una {FIESTA} por {ZONA} y casi nadie sabe?",
+            prompt = "Si tuvieras que besar ahora mismo a alguien de la mesa para salvarte de 4 {TRAGOS}, ¿a quién elegirías primero y qué tipo de beso sería?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -346,7 +346,7 @@ object QuitoContentCatalog {
             id = "ve_11",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Alguna vez regresaste con tu ex después de jurarles a tus amigos 'nunca más vuelvo'?",
+            prompt = "¿Cuál fue el beso o faje más arriesgado que tuviste a escondidas en un baño, carro o balcón de {ZONA} y quién casi los descubre?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -364,7 +364,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.FEMENINO,
-            prompt = "¿Cuál es el mensaje más directo o atrevido que le enviaste a un chico cuando querías verlo esa misma noche?",
+            prompt = "¿Qué caricia, mirada o detalle físico de un chico te enciende de inmediato en la cama y cuál es la mayor red flag que igual te atrae?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -373,7 +373,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.MASCULINO,
-            prompt = "¿Cuál es el mensaje más directo o atrevido que le enviaste a una chica cuando querías verla esa misma noche?",
+            prompt = "¿Qué mirada, prenda o mensaje nocturno de una chica te vuelve loco al instante y qué parte del cuerpo te cuesta más resistir?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -389,7 +389,7 @@ object QuitoContentCatalog {
             id = "ve_16",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Has stalkeado a alguien con una cuenta falsa? Cuenta a quién y qué descubriste.",
+            prompt = "¿Cuál es el mensaje, nota de voz o foto subida de tono más comprometedora que enviaste pasada la medianoche? Cuenta qué respondieron.",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -406,7 +406,7 @@ object QuitoContentCatalog {
             id = "ve_18",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Cuál ha sido la mentira más grande que dijiste para justificar a dónde fuiste una noche de {FIESTA}?",
+            prompt = "Si tu último encuentro o ex estuviera aquí escuchando, ¿qué secreto tuyo en la intimidad jamás querrías que contara frente a la mesa?",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -423,7 +423,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.FEMENINO,
-            prompt = "¿Has tenido un 'amigo con derechos' del que nadie en tu círculo sospechaba? Cuenta cómo empezó.",
+            prompt = "¿Tuviste un 'amigo con derechos' o aventura secreta con alguien que nadie sospechaba? Cuenta cómo empezó y dónde terminó el primer beso.",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -432,7 +432,7 @@ object QuitoContentCatalog {
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
             targetGender = ChallengeTargetGender.MASCULINO,
-            prompt = "¿Alguna vez saliste con dos chicas en la misma semana sin que ninguna se enterara? Confiesa qué pasó.",
+            prompt = "¿Alguna vez saliste con dos personas en menos de 24 horas o tuviste un encuentro secreto después de una {FIESTA}? Confiesa sin censura.",
             shotsPenalty = 2,
             pointsReward = 15
         ),
@@ -449,7 +449,7 @@ object QuitoContentCatalog {
             id = "ve_23",
             type = ChallengeType.PREGUNTA,
             intensity = ChallengeIntensity.INTERMEDIO,
-            prompt = "¿Qué es lo primero que miras en las historias de alguien cuando quieres saber si ya está saliendo con otra persona?",
+            prompt = "¿Cuál es tu fantasía más tentadora en un carro, piscina o balcón de {ZONA} que todavía te mueres por cumplir con alguien?",
             shotsPenalty = 2,
             pointsReward = 15
         ),

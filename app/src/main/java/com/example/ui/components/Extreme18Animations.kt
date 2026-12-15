@@ -285,6 +285,7 @@ fun Extreme18CardSheenOverlay(
 @Composable
 fun Extreme18AlertPill(
     isDare: Boolean,
+    isCouplesMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "extreme18_pill_pulse")
@@ -322,7 +323,12 @@ fun Extreme18AlertPill(
                 modifier = Modifier.size(17.dp)
             )
             Text(
-                text = if (isDare) "ALERTA: RETO EXTREMO +18" else "ALERTA: PREGUNTA PICANTE +18",
+                text = when {
+                    isCouplesMode && isDare -> "ALERTA: PASIÓN EN PAREJA +18"
+                    isCouplesMode -> "ALERTA: CONFESIÓN ÍNTIMA +18"
+                    isDare -> "ALERTA: RETO EXTREMO +18"
+                    else -> "ALERTA: PREGUNTA PICANTE +18"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = PearlText,
                 fontWeight = FontWeight.ExtraBold,
@@ -404,6 +410,7 @@ fun Extreme18DevilLaughIntro(
     playerName: String,
     isDare: Boolean,
     onSkipToReveal: () -> Unit,
+    isCouplesMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val popInScale = remember { Animatable(0.45f) }
@@ -497,7 +504,7 @@ fun Extreme18DevilLaughIntro(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Extreme18AlertPill(isDare = isDare)
+                Extreme18AlertPill(isDare = isDare, isCouplesMode = isCouplesMode)
 
                 Box(
                     modifier = Modifier
@@ -586,7 +593,11 @@ fun Extreme18DevilLaughIntro(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "El diablito ya eligió un reto extremo para ti...",
+                    text = if (isCouplesMode) {
+                        "El diablito eligió un momento ardiente para ustedes dos..."
+                    } else {
+                        "El diablito ya eligió un reto extremo para ti..."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = DustyRoseText,
                     textAlign = TextAlign.Center

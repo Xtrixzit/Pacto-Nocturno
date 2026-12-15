@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.AndroidGpsLocationDetector
+import com.example.data.CouplesContentCatalog
 import com.example.data.GitHubRepoSlugParser
 import com.example.data.GitHubUpdateChecker
 import com.example.data.PreferencesRepository
@@ -19,6 +20,7 @@ import com.example.data.model.ChallengePartnerSelector
 import com.example.data.model.ChallengePointsCalculator
 import com.example.data.model.ChallengeTargetGender
 import com.example.data.model.ConsentAgreement
+import com.example.data.model.GameMode
 import com.example.data.model.GamePreferences
 import com.example.data.model.NameGenderDetector
 import com.example.data.model.Player
@@ -55,6 +57,7 @@ enum class GameStage {
 /** Estado inmutable observado por la UI. */
 data class ChullaVidaUiState(
     val stage: GameStage = GameStage.AGE_CONSENT_GATE,
+    val gameMode: GameMode = GameMode.FIESTA,
     val consentAgreement: ConsentAgreement = ConsentAgreement(),
     val hasEnteredSession: Boolean = false,
     val players: List<Player> = emptyList(),
@@ -83,6 +86,15 @@ data class ChullaVidaUiState(
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.NotConfigured,
     val updateBannerDismissed: Boolean = false
 ) {
+    val isCouplesMode: Boolean
+        get() = gameMode == GameMode.PAREJAS
+
+    val activeCatalog: List<QuitoChallenge>
+        get() = if (isCouplesMode) CouplesContentCatalog.challenges else QuitoContentCatalog.challenges
+
+    val canStartCardGame: Boolean
+        get() = if (isCouplesMode) players.size == 2 else players.isNotEmpty()
+
     val activePlayer: Player
         get() = players.getOrElse(activePlayerIndex) {
             players.firstOrNull() ?: Player("p0", "Jugador", "🔥")
@@ -90,6 +102,9 @@ data class ChullaVidaUiState(
 
     val otherPlayers: List<Player>
         get() = players.filter { it.id != activePlayer.id }
+
+    val partnerPlayer: Player?
+        get() = otherPlayers.firstOrNull()
 
     val selectedPartner: Player?
         get() = otherPlayers.firstOrNull { it.id == selectedPartnerId }
@@ -372,13 +387,60 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---- PLAYERS MANAGEMENT ----
+    // ---- GAME MODE & PLAYERS MANAGEMENT ----
+
+    fun setGameMode(mode: GameMode) {
+        val currentState = _uiState.value
+        if (currentState.stage == GameStage.REVEAL_CARD || currentState.isRollingDice) return
+        _uiState.update { state ->
+            val banner = when {
+                mode == GameMode.PAREJAS && state.players.size > 2 ->
+                    "💘 Modo Parejas requiere exactamente 2 jugadores (tienes ${state.players.size}). Deja solo 2 o pulsa recortar."
+                mode == GameMode.PAREJAS && state.players.size < 2 ->
+                    "💘 Modo Parejas activado: agrega ${2 - state.players.size} jugador(es) para jugar a solas."
+                mode == GameMode.PAREJAS ->
+                    "💘 Modo Parejas listo con ${state.players[0].name} y ${state.players[1].name}."
+                else -> null
+            }
+            state.copy(
+                gameMode = mode,
+                statusBanner = banner
+            )
+        }
+    }
+
+    fun trimPlayersToCouple() {
+        val currentState = _uiState.value
+        if (currentState.stage == GameStage.REVEAL_CARD || currentState.players.size <= 2) return
+        _uiState.update { state ->
+            val couple = state.players.take(2)
+            val reindexed = if (couple.all { it.diceTotal != null }) {
+                sortAndAssignTurnOrder(couple)
+            } else {
+                couple.mapIndexed { index, player -> player.copy(turnOrder = index + 1) }
+            }
+            state.copy(
+                players = reindexed,
+                activePlayerIndex = 0,
+                selectedPartnerId = null,
+                challengeDicePartnerId = null,
+                statusBanner = "💘 Pareja lista: ${reindexed[0].name} y ${reindexed[1].name}."
+            )
+        }
+    }
 
     fun addPlayer(
         rawName: String,
         avatarEmoji: String,
         genderOverride: PlayerGender? = null
     ) {
+        val currentState = _uiState.value
+        if (currentState.isCouplesMode && currentState.players.size >= 2) {
+            _uiState.update {
+                it.copy(statusBanner = "💘 Modo Parejas admite máximo 2 jugadores. Quita uno o cambia a Modo Fiesta.")
+            }
+            return
+        }
         val formatted = NameGenderDetector.formatDisplayName(rawName)
         if (formatted.isEmpty()) return
         val detectedGender = genderOverride ?: NameGenderDetector.detect(formatted)
@@ -387,12 +449,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             name = formatted,
             avatarEmoji = avatarEmoji,
             gender = detectedGender,
-            turnOrder = _uiState.value.players.size + 1
+            turnOrder = currentState.players.size + 1
         )
         _uiState.update { state ->
+            val updated = state.players + newPlayer
             state.copy(
-                players = state.players + newPlayer,
-                statusBanner = null
+                players = updated,
+                statusBanner = if (state.isCouplesMode && updated.size == 2) {
+                    "💘 ¡Pareja completa (${updated[0].name} y ${updated[1].name})! Tiren los dados o comiencen."
+                } else null
             )
         }
     }
@@ -588,6 +653,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         val currentPlayers = currentState.players
         if (currentPlayers.isEmpty()) return
+        if (currentState.isCouplesMode && currentPlayers.size != 2) {
+            _uiState.update {
+                it.copy(
+                    statusBanner = "💘 Modo Parejas es exclusivo para 2 jugadores (ahora hay ${currentPlayers.size})."
+                )
+            }
+            return
+        }
 
         val ordered = if (currentPlayers.all { it.diceTotal != null }) {
             sortAndAssignTurnOrder(currentPlayers)
@@ -652,12 +725,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             openDiceLobby()
             return
         }
+        if (currentState.isCouplesMode && currentState.players.size != 2) {
+            openDiceLobby()
+            return
+        }
         if (currentState.stage == GameStage.REVEAL_CARD) return
 
         val drawn = ChallengeDeckSelector.pickChallenge(
             intensity = intensity,
             activeGender = currentState.activePlayer.gender,
-            allChallenges = QuitoContentCatalog.challenges,
+            allChallenges = currentState.activeCatalog,
             usedCardIds = usedCardIds
         )
 
@@ -943,7 +1020,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val extraShots = option.extraShots.coerceAtLeast(0)
         val playerName = currentState.activePlayer.name
-        val punishmentTitle = option.resolvedTitle(currentState.regionalProfile)
+        val punishmentTitle = option.resolvedTitle(
+            profile = currentState.regionalProfile,
+            partnerName = currentState.partnerPlayer?.name
+        )
 
         _uiState.update { state ->
             val updatedPlayers = state.players.mapIndexed { idx, p ->

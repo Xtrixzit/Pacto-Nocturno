@@ -102,6 +102,33 @@ class ImmersiveFeedbackManager(context: Context) {
         }
     }
 
+    /** Efecto táctil y sonoro de barajado rápido + extracción de carta al elegir mazo. */
+    fun onDeckShuffleAndDraw(
+        intensity: ChallengeIntensity,
+        soundEnabled: Boolean,
+        hapticsEnabled: Boolean
+    ) {
+        if (hapticsEnabled) {
+            when (intensity) {
+                ChallengeIntensity.PICANTE_18 -> vibratePattern(
+                    timings = longArrayOf(0L, 18L, 48L, 20L, 48L, 24L, 52L, 46L),
+                    amplitudes = intArrayOf(0, 120, 0, 145, 0, 175, 0, 225)
+                )
+                ChallengeIntensity.INTERMEDIO -> vibratePattern(
+                    timings = longArrayOf(0L, 16L, 45L, 18L, 45L, 32L),
+                    amplitudes = intArrayOf(0, 105, 0, 135, 0, 180)
+                )
+                ChallengeIntensity.SUAVE -> vibratePattern(
+                    timings = longArrayOf(0L, 15L, 45L, 26L),
+                    amplitudes = intArrayOf(0, 95, 0, 145)
+                )
+            }
+        }
+        if (soundEnabled) {
+            playPcmAsync { synthesizeDeckShuffle(intensity) }
+        }
+    }
+
     /** Risa pícara del diablito (`😈`) antes de destapar una carta extrema +18. */
     fun onExtremeDevilLaugh(soundEnabled: Boolean, hapticsEnabled: Boolean) {
         if (hapticsEnabled) {
@@ -125,6 +152,16 @@ class ImmersiveFeedbackManager(context: Context) {
         }
         if (soundEnabled) {
             playPcmAsync { synthesizeDiceRoll() }
+        }
+    }
+
+    /** Clic táctil y sonoro sutil para transiciones de menú, modo de juego o casillas. */
+    fun onMenuTap(soundEnabled: Boolean, hapticsEnabled: Boolean) {
+        if (hapticsEnabled) {
+            vibrateOneShot(durationMs = 15L, amplitude = 115)
+        }
+        if (soundEnabled) {
+            playPcmAsync { synthesizeMenuTap() }
         }
     }
 
@@ -469,6 +506,60 @@ class ImmersiveFeedbackManager(context: Context) {
             }
             val shaped = tanh((s * 1.3f).toDouble()).toFloat()
             out[i] = (shaped.coerceIn(-0.98f, 0.98f) * Short.MAX_VALUE * 0.78f).toInt().toShort()
+        }
+        return out
+    }
+
+    /** Riffle rápido de 4 naipes + deslizamiento ascendente acorde a la intensidad del mazo. */
+    private fun synthesizeDeckShuffle(intensity: ChallengeIntensity): ShortArray {
+        val totalSamples = (SAMPLE_RATE * 0.48f).toInt()
+        val out = ShortArray(totalSamples)
+        val rng = Random(intensity.ordinal * 97 + 13)
+        val snapTimes = floatArrayOf(0.02f, 0.085f, 0.15f, 0.22f)
+        val basePitch = when (intensity) {
+            ChallengeIntensity.SUAVE -> 420f
+            ChallengeIntensity.INTERMEDIO -> 360f
+            ChallengeIntensity.PICANTE_18 -> 270f
+        }
+        for (i in 0 until totalSamples) {
+            val t = i.toFloat() / SAMPLE_RATE
+            var s = 0f
+
+            // Chasquidos nítidos de cartas pasando por los dedos
+            for (k in snapTimes.indices) {
+                val lt = t - snapTimes[k]
+                if (lt in 0f..0.042f) {
+                    val env = min(1f, lt / 0.003f) * exp(-lt * 95f)
+                    val paper = (rng.nextFloat() * 2f - 1f) * 0.45f
+                    val tone = sin(2f * PI.toFloat() * (basePitch + k * 70f) * lt) * 0.55f
+                    s += (paper + tone) * env
+                }
+            }
+
+            // Deslizamiento luminoso final al levantar la carta elegida
+            if (t >= 0.27f) {
+                val lt = t - 0.27f
+                val env = min(1f, lt / 0.015f) * exp(-lt * 12f)
+                val sweepFreq = basePitch * 0.9f + lt * 950f
+                s += 0.55f * sin(2f * PI.toFloat() * sweepFreq * lt) * env
+            }
+
+            val tailFade = if (i > totalSamples - 320) (totalSamples - i) / 320f else 1f
+            out[i] = (s.coerceIn(-0.98f, 0.98f) * tailFade * Short.MAX_VALUE * 0.72f).toInt().toShort()
+        }
+        return out
+    }
+
+    /** Chime nocturno suave y breve (~85 ms) para interacciones entre menús. */
+    private fun synthesizeMenuTap(): ShortArray {
+        val totalSamples = (SAMPLE_RATE * 0.085f).toInt()
+        val out = ShortArray(totalSamples)
+        for (i in 0 until totalSamples) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val env = min(1f, t / 0.005f) * exp(-t * 36f)
+            val tone = sin(2f * PI.toFloat() * 680f * t) * 0.65f +
+                sin(2f * PI.toFloat() * 1020f * t) * 0.35f
+            out[i] = (tone * env * Short.MAX_VALUE * 0.48f).toInt().toShort()
         }
         return out
     }
