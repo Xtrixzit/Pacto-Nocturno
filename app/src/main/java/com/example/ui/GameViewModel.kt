@@ -168,36 +168,66 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             preferencesRepository.preferencesFlow.collect { prefs ->
                 val hasPerm = locationDetector.hasLocationPermission()
+                val nowMs = System.currentTimeMillis()
+                val persistedMinorLock = prefs.minorLockUntilEpochMillis > nowMs
                 _uiState.update { state ->
-                    val shouldSkipConsent = prefs.hasAcceptedFirstLaunchConsent &&
+                    val shouldSkipConsent = !persistedMinorLock &&
+                        !prefs.requireAgeCheckEveryLaunch &&
+                        prefs.hasAcceptedFirstLaunchConsent &&
                         !userManuallyOpenedConsent &&
                         state.stage == GameStage.AGE_CONSENT_GATE
-                    val resolvedStage = if (shouldSkipConsent) {
-                        if (prefs.hasSeenFirstLaunchGuide) GameStage.DICE_ORDER else GameStage.HOW_TO_PLAY
-                    } else {
-                        state.stage
+                    val resolvedStage = when {
+                        persistedMinorLock -> GameStage.AGE_CONSENT_GATE
+                        shouldSkipConsent -> if (prefs.hasSeenFirstLaunchGuide) GameStage.DICE_ORDER else GameStage.HOW_TO_PLAY
+                        else -> state.stage
                     }
                     val resolvedProfile = if (prefs.preferredRegionId.isNotBlank()) {
                         RegionalCatalog.profileByName(prefs.preferredRegionId)
                     } else {
                         state.regionalProfile
                     }
+                    val updatedConsent = when {
+                        persistedMinorLock -> state.consentAgreement.copy(
+                            allPlayersOver18 = false,
+                            termsAccepted = false,
+                            privacyPolicyAccepted = false,
+                            mutualConsentConfirmed = false,
+                            birthDayInput = "",
+                            birthMonthInput = "",
+                            birthYearInput = "",
+                            isBirthDateConfirmed = false,
+                            birthDateError = null,
+                            minorLockUntilEpochMillis = prefs.minorLockUntilEpochMillis,
+                            isMinorBlocked = true
+                        )
+                        shouldSkipConsent -> ConsentAgreement(
+                            allPlayersOver18 = true,
+                            termsAccepted = true,
+                            privacyPolicyAccepted = true,
+                            mutualConsentConfirmed = true,
+                            birthDayInput = state.consentAgreement.birthDayInput,
+                            birthMonthInput = state.consentAgreement.birthMonthInput,
+                            birthYearInput = state.consentAgreement.birthYearInput,
+                            isBirthDateConfirmed = true,
+                            minorLockUntilEpochMillis = 0L,
+                            isMinorBlocked = false
+                        )
+                        else -> state.consentAgreement.copy(
+                            minorLockUntilEpochMillis = prefs.minorLockUntilEpochMillis,
+                            isMinorBlocked = state.consentAgreement.isMinorBlocked && prefs.minorLockUntilEpochMillis > 0L
+                        )
+                    }
                     state.copy(
                         preferences = prefs,
                         stage = resolvedStage,
-                        hasEnteredSession = if (shouldSkipConsent) true else state.hasEnteredSession,
+                        hasEnteredSession = when {
+                            persistedMinorLock -> false
+                            shouldSkipConsent -> true
+                            else -> state.hasEnteredSession
+                        },
                         hasLocationPermission = hasPerm,
                         regionalProfile = resolvedProfile,
-                        consentAgreement = if (shouldSkipConsent) {
-                            ConsentAgreement(
-                                allPlayersOver18 = true,
-                                termsAccepted = true,
-                                privacyPolicyAccepted = true,
-                                mutualConsentConfirmed = true,
-                                birthYearInput = state.consentAgreement.birthYearInput,
-                                isMinorBlocked = false
-                            )
-                        } else state.consentAgreement
+                        consentAgreement = updatedConsent
                     )
                 }
                 if (prefs.preferredRegionId.isBlank() && hasPerm && !hasAutoDetectedLocation) {
@@ -330,60 +360,165 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setBirthYearInput(rawInput: String) {
-        val digitsOnly = rawInput.filter { it.isDigit() }.take(4)
-        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    fun setBirthDayInput(rawInput: String) {
+        val digitsOnly = rawInput.filter { it.isDigit() }.take(2)
         _uiState.update { state ->
-            val updated = state.consentAgreement.copy(birthYearInput = digitsOnly)
-            val underage = updated.isUnderageBirthYear(currentYear)
-            val adult = updated.isAdultBirthYear(currentYear)
+            if (state.consentAgreement.isEffectivelyMinorBlocked()) return@update state
             state.copy(
-                consentAgreement = updated.copy(
-                    isMinorBlocked = underage,
-                    allPlayersOver18 = if (underage) false else updated.allPlayersOver18
-                ),
-                statusBanner = when {
-                    underage -> "⛔ Acceso bloqueado: Pacto Nocturno es exclusivo para mayores de 18 años."
-                    adult -> null
-                    else -> state.statusBanner
-                }
+                consentAgreement = state.consentAgreement.copy(
+                    birthDayInput = digitsOnly,
+                    isBirthDateConfirmed = false,
+                    birthDateError = null
+                )
             )
         }
     }
 
+    fun setBirthMonthInput(rawInput: String) {
+        val digitsOnly = rawInput.filter { it.isDigit() }.take(2)
+        _uiState.update { state ->
+            if (state.consentAgreement.isEffectivelyMinorBlocked()) return@update state
+            state.copy(
+                consentAgreement = state.consentAgreement.copy(
+                    birthMonthInput = digitsOnly,
+                    isBirthDateConfirmed = false,
+                    birthDateError = null
+                )
+            )
+        }
+    }
+
+    fun setBirthYearInput(rawInput: String) {
+        val digitsOnly = rawInput.filter { it.isDigit() }.take(4)
+        _uiState.update { state ->
+            if (state.consentAgreement.isEffectivelyMinorBlocked()) return@update state
+            state.copy(
+                consentAgreement = state.consentAgreement.copy(
+                    birthYearInput = digitsOnly,
+                    isBirthDateConfirmed = false,
+                    birthDateError = null
+                )
+            )
+        }
+    }
+
+    fun editBirthDateAgain() {
+        _uiState.update { state ->
+            if (state.consentAgreement.isEffectivelyMinorBlocked()) return@update state
+            state.copy(
+                consentAgreement = state.consentAgreement.copy(
+                    isBirthDateConfirmed = false,
+                    birthDateError = null
+                )
+            )
+        }
+    }
+
+    fun confirmBirthDate(referenceCal: java.util.Calendar = java.util.Calendar.getInstance()) {
+        val current = _uiState.value
+        val agreement = current.consentAgreement
+        if (agreement.isEffectivelyMinorBlocked()) return
+
+        if (!agreement.hasCompleteDateInputs) {
+            _uiState.update {
+                it.copy(
+                    consentAgreement = it.consentAgreement.copy(
+                        isBirthDateConfirmed = false,
+                        birthDateError = "Completa el día (DD), mes (MM) y año (AAAA) para verificar tu edad."
+                    )
+                )
+            }
+            return
+        }
+
+        val age = agreement.exactAgeYears(referenceCal)
+        if (age == null) {
+            _uiState.update {
+                it.copy(
+                    consentAgreement = it.consentAgreement.copy(
+                        isBirthDateConfirmed = false,
+                        birthDateError = "La fecha ingresada no es válida. Revisa el día, mes y año."
+                    )
+                )
+            }
+            return
+        }
+
+        if (age < 18) {
+            activatePersistentMinorLock()
+        } else {
+            _uiState.update {
+                it.copy(
+                    consentAgreement = it.consentAgreement.copy(
+                        isBirthDateConfirmed = true,
+                        birthDateError = null,
+                        isMinorBlocked = false,
+                        minorLockUntilEpochMillis = 0L
+                    ),
+                    statusBanner = null
+                )
+            }
+        }
+    }
+
     fun reportMinorDetected() {
+        activatePersistentMinorLock()
+    }
+
+    private fun activatePersistentMinorLock() {
+        val lockUntil = System.currentTimeMillis() + ConsentAgreement.MINOR_LOCK_DURATION_MS
         _uiState.update { state ->
             state.copy(
+                stage = GameStage.AGE_CONSENT_GATE,
                 consentAgreement = ConsentAgreement(
                     allPlayersOver18 = false,
                     termsAccepted = false,
                     privacyPolicyAccepted = false,
                     mutualConsentConfirmed = false,
-                    birthYearInput = state.consentAgreement.birthYearInput,
+                    birthDayInput = "",
+                    birthMonthInput = "",
+                    birthYearInput = "",
+                    isBirthDateConfirmed = false,
+                    birthDateError = null,
+                    minorLockUntilEpochMillis = lockUntil,
                     isMinorBlocked = true
                 ),
                 hasEnteredSession = false,
-                statusBanner = "⛔ Acceso denegado: está prohibido el uso de este juego a menores de 18 años."
+                statusBanner = "⛔ Acceso bloqueado por 24 horas: Pacto Nocturno es exclusivo para mayores de 18 años."
             )
+        }
+        viewModelScope.launch {
+            preferencesRepository.setMinorLockUntil(lockUntil)
         }
     }
 
     fun resetMinorBlock() {
+        val nowMs = System.currentTimeMillis()
+        val lockUntil = _uiState.value.consentAgreement.minorLockUntilEpochMillis
+        if (lockUntil > nowMs) return
         _uiState.update { state ->
             state.copy(
                 consentAgreement = state.consentAgreement.copy(
+                    birthDayInput = "",
+                    birthMonthInput = "",
                     birthYearInput = "",
+                    isBirthDateConfirmed = false,
+                    birthDateError = null,
+                    minorLockUntilEpochMillis = 0L,
                     isMinorBlocked = false,
                     allPlayersOver18 = false
                 ),
                 statusBanner = null
             )
         }
+        viewModelScope.launch {
+            preferencesRepository.setMinorLockUntil(0L)
+        }
     }
 
     fun acceptAllConsentClauses() {
         _uiState.update { state ->
-            if (state.consentAgreement.isMinorBlocked) return@update state
+            if (state.consentAgreement.isEffectivelyMinorBlocked()) return@update state
             state.copy(
                 consentAgreement = state.consentAgreement.copy(
                     allPlayersOver18 = true,
@@ -398,7 +533,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun enterGameAfterConsent() {
         val current = _uiState.value
-        if (!current.canEnterGame) return
+        if (!current.canEnterGame || current.consentAgreement.isEffectivelyMinorBlocked()) return
         userManuallyOpenedConsent = false
         val nextStage = when {
             current.hasEnteredSession && current.players.isNotEmpty() -> GameStage.DICE_ORDER
@@ -1152,6 +1287,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSoundEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setSoundEnabled(enabled) }
+    }
+
+    fun setRequireAgeCheckEveryLaunch(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setRequireAgeCheckEveryLaunch(enabled) }
     }
 
     fun saveGithubRepoAndCheck(rawInput: String) {

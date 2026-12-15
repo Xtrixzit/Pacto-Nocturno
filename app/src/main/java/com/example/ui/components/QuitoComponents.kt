@@ -11,7 +11,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,8 +87,6 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.BuildConfig
 import com.example.data.GitHubReleaseInfo
@@ -185,36 +183,53 @@ fun ChullaVidaBoxHeader(
                     .padding(vertical = 16.dp, horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val burstAlpha = burstAlphaState.value
-                    val cx = size.width / 2f
-                    val topY = 4f
-                    val burstColor = RoseGlow.copy(alpha = burstAlpha)
-
-                    for (i in -5..5) {
-                        val angleX = cx + i * (size.width * 0.065f)
-                        val endX = cx + i * (size.width * 0.095f)
-                        drawLine(
-                            color = burstColor,
-                            start = Offset(angleX, topY),
-                            end = Offset(endX, 16f),
-                            strokeWidth = 2.2f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-
-                    val pad = 8f
-                    val arm = 18f
-                    val bracketColor = QuitoGold.copy(alpha = (burstAlpha + 0.25f).coerceAtMost(0.95f))
-                    drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), 2.5f)
-                    drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), 2.5f)
-                    drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad - arm, pad), 2.5f)
-                    drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), 2.5f)
-                    drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), 2.5f)
-                    drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad, size.height - pad - arm), 2.5f)
-                    drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - arm, size.height - pad), 2.5f)
-                    drawLine(bracketColor, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - arm), 2.5f)
-                }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithCache {
+                            val cx = size.width / 2f
+                            val topY = 4f
+                            val rayCoords = (-5..5).map { i ->
+                                Offset(cx + i * (size.width * 0.065f), topY) to
+                                    Offset(cx + i * (size.width * 0.095f), 16f)
+                            }
+                            val pad = 8f
+                            val arm = 18f
+                            val brackets = listOf(
+                                Offset(pad, pad) to Offset(pad + arm, pad),
+                                Offset(pad, pad) to Offset(pad, pad + arm),
+                                Offset(size.width - pad, pad) to Offset(size.width - pad - arm, pad),
+                                Offset(size.width - pad, pad) to Offset(size.width - pad, pad + arm),
+                                Offset(pad, size.height - pad) to Offset(pad + arm, size.height - pad),
+                                Offset(pad, size.height - pad) to Offset(pad, size.height - pad - arm),
+                                Offset(size.width - pad, size.height - pad) to Offset(size.width - pad - arm, size.height - pad),
+                                Offset(size.width - pad, size.height - pad) to Offset(size.width - pad, size.height - pad - arm)
+                            )
+                            onDrawBehind {
+                                val burstAlpha = burstAlphaState.value
+                                val bracketAlpha = (burstAlpha + 0.25f).coerceAtMost(0.95f)
+                                rayCoords.forEach { (start, end) ->
+                                    drawLine(
+                                        color = RoseGlow,
+                                        start = start,
+                                        end = end,
+                                        strokeWidth = 2.2f,
+                                        cap = StrokeCap.Round,
+                                        alpha = burstAlpha
+                                    )
+                                }
+                                brackets.forEach { (start, end) ->
+                                    drawLine(
+                                        color = QuitoGold,
+                                        start = start,
+                                        end = end,
+                                        strokeWidth = 2.5f,
+                                        alpha = bracketAlpha
+                                    )
+                                }
+                            }
+                        }
+                )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -270,43 +285,46 @@ fun ChallengeDeckCardShell(
             modifier = Modifier
                 .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
         ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val inset = 10.dp.toPx()
-                val rectW = size.width - inset * 2
-                val rectH = size.height - inset * 2
-                val borderInk = InkBlack.copy(alpha = 0.78f)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithCache {
+                        val inset = 10.dp.toPx()
+                        val rectW = (size.width - inset * 2).coerceAtLeast(0f)
+                        val rectH = (size.height - inset * 2).coerceAtLeast(0f)
+                        val borderInk = InkBlack.copy(alpha = 0.78f)
+                        val cornerR = 14.dp.toPx()
+                        val innerCorner = CornerRadius(cornerR, cornerR)
+                        val stroke2 = Stroke(width = 2.dp.toPx())
+                        val stroke16 = Stroke(width = 1.6.dp.toPx())
+                        val ringRadius = 4.dp.toPx()
+                        val leftRingCenter = Offset(inset + cornerR * 0.45f, inset + cornerR * 0.45f)
+                        val rightRingCenter = Offset(size.width - inset - cornerR * 0.45f, inset + cornerR * 0.45f)
+                        val arcTopLeft = Offset(size.width / 2f - 10.dp.toPx(), size.height - inset - 8.dp.toPx())
+                        val arcSize = Size(20.dp.toPx(), 16.dp.toPx())
 
-                drawRoundRect(
-                    color = borderInk,
-                    topLeft = Offset(inset, inset),
-                    size = Size(rectW, rectH),
-                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-
-                val cornerR = 14.dp.toPx()
-                drawCircle(
-                    color = borderInk,
-                    radius = 4.dp.toPx(),
-                    center = Offset(inset + cornerR * 0.45f, inset + cornerR * 0.45f),
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-                drawCircle(
-                    color = borderInk,
-                    radius = 4.dp.toPx(),
-                    center = Offset(size.width - inset - cornerR * 0.45f, inset + cornerR * 0.45f),
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-                drawArc(
-                    color = borderInk,
-                    startAngle = 180f,
-                    sweepAngle = 180f,
-                    useCenter = false,
-                    topLeft = Offset(size.width / 2f - 10.dp.toPx(), size.height - inset - 8.dp.toPx()),
-                    size = Size(20.dp.toPx(), 16.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
+                        onDrawBehind {
+                            drawRoundRect(
+                                color = borderInk,
+                                topLeft = Offset(inset, inset),
+                                size = Size(rectW, rectH),
+                                cornerRadius = innerCorner,
+                                style = stroke2
+                            )
+                            drawCircle(color = borderInk, radius = ringRadius, center = leftRingCenter, style = stroke16)
+                            drawCircle(color = borderInk, radius = ringRadius, center = rightRingCenter, style = stroke16)
+                            drawArc(
+                                color = borderInk,
+                                startAngle = 180f,
+                                sweepAngle = 180f,
+                                useCenter = false,
+                                topLeft = arcTopLeft,
+                                size = arcSize,
+                                style = stroke2
+                            )
+                        }
+                    }
+            )
 
             content()
         }
@@ -426,36 +444,47 @@ fun DieFace(
     modifier: Modifier = Modifier
 ) {
     val rollAngleState: State<Float>
+    val rollTiltXState: State<Float>
     val rollBounceState: State<Float>
     if (isRolling) {
         val tumbleLoop = rememberInfiniteTransition(label = "die_tumble")
         rollAngleState = tumbleLoop.animateFloat(
-            initialValue = -18f,
-            targetValue = 18f,
+            initialValue = -22f,
+            targetValue = 22f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 115, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "die_roll_angle"
         )
+        rollTiltXState = tumbleLoop.animateFloat(
+            initialValue = -16f,
+            targetValue = 16f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "die_roll_tilt_x"
+        )
         rollBounceState = tumbleLoop.animateFloat(
             initialValue = 1f,
-            targetValue = 1.12f,
+            targetValue = 1.14f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 140, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "die_roll_bounce"
         )
     } else {
         rollAngleState = remember { mutableFloatStateOf(0f) }
+        rollTiltXState = remember { mutableFloatStateOf(0f) }
         rollBounceState = remember { mutableFloatStateOf(1f) }
     }
 
     val landScale = remember { Animatable(1f) }
     LaunchedEffect(value, isRolling) {
         if (!isRolling && value != null) {
-            landScale.snapTo(1.22f)
+            landScale.snapTo(1.24f)
             landScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
@@ -474,49 +503,77 @@ fun DieFace(
                 scaleX = activeScale
                 scaleY = activeScale
                 rotationZ = if (isRolling) rollAngleState.value else 0f
+                rotationX = if (isRolling) rollTiltXState.value else 0f
+                cameraDistance = 10f * density
             },
-        shape = RoundedCornerShape(11.dp),
-        color = VelvetWineElevated,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
         border = BorderStroke(
             width = 1.8.dp,
             color = if (value != null) accentColor else VelvetBorder
         ),
-        shadowElevation = if (value != null) 3.dp else 0.dp
+        shadowElevation = if (value != null) 4.dp else 0.dp
     ) {
-        if (value == null) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = "?",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = DustyRoseText
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (value != null) {
+                            listOf(VelvetWineElevated, VelvetBurgundy)
+                        } else {
+                            listOf(VelvetWineSurface, VelvetBurgundy)
+                        }
+                    )
                 )
-            }
-        } else {
-            Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                val w = this.size.width
-                val h = this.size.height
-                val r = (w * 0.115f).coerceAtLeast(3f)
-
-                val tl = Offset(w * 0.2f, h * 0.2f)
-                val tr = Offset(w * 0.8f, h * 0.2f)
-                val ml = Offset(w * 0.2f, h * 0.5f)
-                val mc = Offset(w * 0.5f, h * 0.5f)
-                val mr = Offset(w * 0.8f, h * 0.5f)
-                val bl = Offset(w * 0.2f, h * 0.8f)
-                val br = Offset(w * 0.8f, h * 0.8f)
-
-                val pips = when (value) {
-                    1 -> listOf(mc)
-                    2 -> listOf(tl, br)
-                    3 -> listOf(tl, mc, br)
-                    4 -> listOf(tl, tr, bl, br)
-                    5 -> listOf(tl, tr, mc, bl, br)
-                    else -> listOf(tl, tr, ml, mr, bl, br)
+        ) {
+            if (value == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DustyRoseText
+                    )
                 }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                        .drawWithCache {
+                            val w = this.size.width
+                            val h = this.size.height
+                            val r = (w * 0.118f).coerceAtLeast(3f)
 
-                pips.forEach { pos ->
-                    drawCircle(color = PearlText, radius = r, center = pos)
-                }
+                            val tl = Offset(w * 0.2f, h * 0.2f)
+                            val tr = Offset(w * 0.8f, h * 0.2f)
+                            val ml = Offset(w * 0.2f, h * 0.5f)
+                            val mc = Offset(w * 0.5f, h * 0.5f)
+                            val mr = Offset(w * 0.8f, h * 0.5f)
+                            val bl = Offset(w * 0.2f, h * 0.8f)
+                            val br = Offset(w * 0.8f, h * 0.8f)
+
+                            val pips = when (value) {
+                                1 -> listOf(mc)
+                                2 -> listOf(tl, br)
+                                3 -> listOf(tl, mc, br)
+                                4 -> listOf(tl, tr, bl, br)
+                                5 -> listOf(tl, tr, mc, bl, br)
+                                else -> listOf(tl, tr, ml, mr, bl, br)
+                            }
+                            onDrawBehind {
+                                pips.forEach { pos ->
+                                    drawCircle(
+                                        color = accentColor,
+                                        radius = r * 1.35f,
+                                        center = pos,
+                                        alpha = 0.22f
+                                    )
+                                    drawCircle(color = PearlText, radius = r, center = pos)
+                                }
+                            }
+                        }
+                )
             }
         }
     }
@@ -573,20 +630,17 @@ fun AddPlayerDialog(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PlayerGender.entries.forEach { gender ->
                         val selected = resolvedGender == gender
-                        FilterChip(
+                        NocturnalSelectablePill(
+                            label = "${gender.badge} ${gender.label}",
                             selected = selected,
                             onClick = { manualGender = gender },
-                            label = { Text("${gender.badge} ${gender.label}") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = VelvetWineSurface,
-                                labelColor = PearlText,
-                                selectedContainerColor = RoseContainerDark,
-                                selectedLabelColor = PearlText
-                            )
+                            accentColor = RoseGlow,
+                            fontSize = 12.sp,
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -716,22 +770,19 @@ fun EditPlayerDialog(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PlayerGender.entries.forEach { gender ->
-                        FilterChip(
+                        NocturnalSelectablePill(
+                            label = "${gender.badge} ${gender.label}",
                             selected = selectedGender == gender,
                             onClick = {
                                 selectedGender = gender
                                 manualGenderOverride = true
                             },
-                            label = { Text("${gender.badge} ${gender.label}") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = VelvetWineSurface,
-                                labelColor = PearlText,
-                                selectedContainerColor = RoseContainerDark,
-                                selectedLabelColor = PearlText
-                            )
+                            accentColor = RoseGlow,
+                            fontSize = 12.sp,
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -772,6 +823,7 @@ fun ScoreboardModalSheet(
     onResetScores: () -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetSound: (Boolean) -> Unit = {},
+    onSetRequireAgeCheckEveryLaunch: (Boolean) -> Unit = {},
     onOpenTermsAndConsent: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenTermsAndConditions: () -> Unit = {},
@@ -929,6 +981,30 @@ fun ScoreboardModalSheet(
                 Switch(
                     checked = state.preferences.soundEnabled,
                     onCheckedChange = onSetSound
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Pedir control +18 en cada inicio",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = PearlText
+                    )
+                    Text(
+                        text = "Recomendado si prestas el celular: solicita fecha de nacimiento al abrir.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DustyRoseText
+                    )
+                }
+                Switch(
+                    checked = state.preferences.requireAgeCheckEveryLaunch,
+                    onCheckedChange = onSetRequireAgeCheckEveryLaunch,
+                    modifier = Modifier.testTag("require_age_every_launch_switch")
                 )
             }
 
@@ -1394,7 +1470,7 @@ fun PrivacyPolicyDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "1. Protección estricto de menores (+18): Pacto Nocturno está dirigido exclusivamente a personas mayores de 18 años. No recopilamos, solicitamos ni almacenamos datos de menores; el año de nacimiento ingresado en la verificación inicial se valida localmente en tiempo real y no se guarda ni envía a ningún servidor.",
+                    text = "1. Protección estricta de menores (+18): Pacto Nocturno está dirigido exclusivamente a personas mayores de 18 años. Tu fecha de nacimiento (día, mes y año) se valida únicamente en memoria para comprobar la mayoría de edad y nunca se guarda ni envía a servidores; si se detecta o declara un menor de edad, solo se activa un bloqueo temporal local de 24 horas sin datos personales.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PearlText
                 )

@@ -158,6 +158,61 @@ class ExampleUnitTest {
         val adultYear = ConsentAgreement(birthYearInput = "1998")
         assertFalse(adultYear.isUnderageBirthYear(referenceYear = 2026))
         assertTrue(adultYear.isAdultBirthYear(referenceYear = 2026))
+
+        // Exact calendar date boundary test: reference date = 2026-06-15
+        val refCal = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.JUNE, 15, 12, 0, 0)
+        }
+
+        // Born 2008-06-16 -> still 17 years old on 2026-06-15 (must be blocked!)
+        val turns18Tomorrow = ConsentAgreement(
+            birthDayInput = "16",
+            birthMonthInput = "06",
+            birthYearInput = "2008"
+        )
+        assertEquals(17, turns18Tomorrow.exactAgeYears(refCal))
+        assertTrue(turns18Tomorrow.isUnderageBirthDate(refCal))
+        assertFalse(turns18Tomorrow.isAdultBirthDate(refCal))
+
+        // Born 2008-06-15 -> turns 18 today (allowed)
+        val turns18Today = ConsentAgreement(
+            birthDayInput = "15",
+            birthMonthInput = "06",
+            birthYearInput = "2008"
+        )
+        assertEquals(18, turns18Today.exactAgeYears(refCal))
+        assertFalse(turns18Today.isUnderageBirthDate(refCal))
+        assertTrue(turns18Today.isAdultBirthDate(refCal))
+
+        // Leap year validation: 29/02/2004 valid (age 22), 29/02/2003 invalid
+        val leapAdult = ConsentAgreement(birthDayInput = "29", birthMonthInput = "02", birthYearInput = "2004")
+        assertEquals(22, leapAdult.exactAgeYears(refCal))
+        assertTrue(leapAdult.isAdultBirthDate(refCal))
+
+        val nonLeapInvalid = ConsentAgreement(birthDayInput = "29", birthMonthInput = "02", birthYearInput = "2003")
+        assertEquals(null, nonLeapInvalid.exactAgeYears(refCal))
+        assertFalse(nonLeapInvalid.isAdultBirthDate(refCal))
+        assertFalse(nonLeapInvalid.isUnderageBirthDate(refCal))
+
+        // Invalid day/month & future date within same year rejected
+        val invalidFeb31 = ConsentAgreement(birthDayInput = "31", birthMonthInput = "02", birthYearInput = "2000")
+        assertEquals(null, invalidFeb31.exactAgeYears(refCal))
+
+        val futureInRefYear = ConsentAgreement(birthDayInput = "20", birthMonthInput = "06", birthYearInput = "2026")
+        assertEquals(null, futureInRefYear.exactAgeYears(refCal))
+
+        // Persistent 24h minor lockout window blocks completion until expired
+        val nowMs = 1_700_000_000_000L
+        val lockedAgreement = ConsentAgreement(
+            allPlayersOver18 = true,
+            termsAccepted = true,
+            privacyPolicyAccepted = true,
+            mutualConsentConfirmed = true,
+            minorLockUntilEpochMillis = nowMs + ConsentAgreement.MINOR_LOCK_DURATION_MS
+        )
+        assertTrue(lockedAgreement.isEffectivelyMinorBlocked(nowMs + 1_000L))
+        assertFalse(lockedAgreement.isEffectivelyMinorBlocked(nowMs + ConsentAgreement.MINOR_LOCK_DURATION_MS + 1L))
     }
 
     @Test

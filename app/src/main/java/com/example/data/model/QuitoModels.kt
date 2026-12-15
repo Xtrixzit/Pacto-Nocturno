@@ -423,11 +423,73 @@ data class ConsentAgreement(
     val termsAccepted: Boolean = false,
     val privacyPolicyAccepted: Boolean = false,
     val mutualConsentConfirmed: Boolean = false,
+    val birthDayInput: String = "",
+    val birthMonthInput: String = "",
     val birthYearInput: String = "",
+    val isBirthDateConfirmed: Boolean = false,
+    val birthDateError: String? = null,
+    val minorLockUntilEpochMillis: Long = 0L,
     val isMinorBlocked: Boolean = false
 ) {
+    val parsedBirthDay: Int?
+        get() = birthDayInput.toIntOrNull()
+
+    val parsedBirthMonth: Int?
+        get() = birthMonthInput.toIntOrNull()
+
     val parsedBirthYear: Int?
         get() = birthYearInput.takeIf { it.length == 4 }?.toIntOrNull()
+
+    val hasCompleteDateInputs: Boolean
+        get() = birthDayInput.isNotBlank() && birthMonthInput.isNotBlank() && birthYearInput.length == 4
+
+    fun exactAgeYears(
+        referenceCal: java.util.Calendar = java.util.Calendar.getInstance()
+    ): Int? {
+        val day = parsedBirthDay ?: return null
+        val month = parsedBirthMonth ?: return null
+        val year = parsedBirthYear ?: return null
+
+        val refYear = referenceCal.get(java.util.Calendar.YEAR)
+        val refMonth = referenceCal.get(java.util.Calendar.MONTH) + 1
+        val refDay = referenceCal.get(java.util.Calendar.DAY_OF_MONTH)
+
+        if (year !in 1915..refYear) return null
+        if (month !in 1..12) return null
+
+        val isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+        val maxDay = when (month) {
+            1, 3, 5, 7, 8, 10, 12 -> 31
+            4, 6, 9, 11 -> 30
+            2 -> if (isLeap) 29 else 28
+            else -> return null
+        }
+        if (day !in 1..maxDay) return null
+
+        if (year == refYear && (month > refMonth || (month == refMonth && day > refDay))) {
+            return null
+        }
+
+        var age = refYear - year
+        if (refMonth < month || (refMonth == month && refDay < day)) {
+            age--
+        }
+        return age.coerceAtLeast(0)
+    }
+
+    fun isAdultBirthDate(
+        referenceCal: java.util.Calendar = java.util.Calendar.getInstance()
+    ): Boolean {
+        val age = exactAgeYears(referenceCal) ?: return false
+        return age >= 18
+    }
+
+    fun isUnderageBirthDate(
+        referenceCal: java.util.Calendar = java.util.Calendar.getInstance()
+    ): Boolean {
+        val age = exactAgeYears(referenceCal) ?: return false
+        return age < 18
+    }
 
     fun isAdultBirthYear(referenceYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)): Boolean {
         val y = parsedBirthYear ?: return false
@@ -439,18 +501,27 @@ data class ConsentAgreement(
         return y in 1915..referenceYear && (referenceYear - y) < 18
     }
 
+    fun isEffectivelyMinorBlocked(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        isMinorBlocked || minorLockUntilEpochMillis > nowMillis
+
     val isComplete: Boolean
         get() = allPlayersOver18 &&
             termsAccepted &&
             privacyPolicyAccepted &&
             mutualConsentConfirmed &&
-            !isMinorBlocked
+            !isEffectivelyMinorBlocked()
+
+    companion object {
+        const val MINOR_LOCK_DURATION_MS: Long = 24L * 60L * 60L * 1000L
+    }
 }
 
 data class GamePreferences(
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
     val hasAcceptedFirstLaunchConsent: Boolean = false,
+    val requireAgeCheckEveryLaunch: Boolean = false,
+    val minorLockUntilEpochMillis: Long = 0L,
     val hasSeenFirstLaunchGuide: Boolean = false,
     val githubRepoSlug: String = "",
     val preferredRegionId: String = "",

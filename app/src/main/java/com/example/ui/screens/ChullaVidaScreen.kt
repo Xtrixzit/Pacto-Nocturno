@@ -11,6 +11,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -63,9 +64,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -133,7 +131,10 @@ import com.example.ui.components.Extreme18CardSheenOverlay
 import com.example.ui.components.Extreme18DevilLaughIntro
 import com.example.ui.components.GameModeSelectorCard
 import com.example.ui.components.MenuSheenGlowOverlay
+import com.example.ui.components.NocturnalActionPill
 import com.example.ui.components.NocturnalAmbientBackdrop
+import com.example.ui.components.NocturnalBadgePill
+import com.example.ui.components.NocturnalSelectablePill
 import com.example.ui.components.PrivacyPolicyDialog
 import com.example.ui.components.PunishmentRouletteDialog
 import com.example.ui.components.QuickInstructionsDialog
@@ -145,6 +146,7 @@ import com.example.ui.components.StackedDeckCardFrame
 import com.example.ui.components.TermsAndConditionsDialog
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.openExternalUrl
+import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DeckBlue
 import com.example.ui.theme.DeckGreen
@@ -159,6 +161,7 @@ import com.example.ui.theme.RoseContainerDark
 import com.example.ui.theme.RoseGlow
 import com.example.ui.theme.VelvetBorder
 import com.example.ui.theme.VelvetBurgundy
+import com.example.ui.theme.VelvetWineElevated
 import com.example.ui.theme.VelvetWineSurface
 
 /**
@@ -176,7 +179,11 @@ fun ChullaVidaScreen(
     onSetTermsAccepted: (Boolean) -> Unit,
     onSetPrivacyPolicyAccepted: (Boolean) -> Unit = {},
     onSetMutualConsentConfirmed: (Boolean) -> Unit,
+    onSetBirthDayInput: (String) -> Unit = {},
+    onSetBirthMonthInput: (String) -> Unit = {},
     onSetBirthYearInput: (String) -> Unit = {},
+    onConfirmBirthDate: () -> Unit = {},
+    onEditBirthDate: () -> Unit = {},
     onReportMinorDetected: () -> Unit = {},
     onResetMinorBlock: () -> Unit = {},
     onAcceptAllClauses: () -> Unit,
@@ -209,6 +216,7 @@ fun ChullaVidaScreen(
     onResetScores: () -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetSound: (Boolean) -> Unit = {},
+    onSetRequireAgeCheckEveryLaunch: (Boolean) -> Unit = {},
     onSaveGithubRepo: (String) -> Unit,
     onCheckUpdates: () -> Unit,
     onDismissUpdateNotice: () -> Unit,
@@ -454,6 +462,7 @@ fun ChullaVidaScreen(
             onResetScores = onResetScores,
             onSetHaptics = onSetHaptics,
             onSetSound = onSetSound,
+            onSetRequireAgeCheckEveryLaunch = onSetRequireAgeCheckEveryLaunch,
             onOpenTermsAndConsent = onOpenConsentGate,
             onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true },
             onOpenTermsAndConditions = { showTermsConditionsDialog = true },
@@ -496,8 +505,14 @@ fun ChullaVidaScreen(
         )
     }
 
+    val isMinorLocked = state.consentAgreement.isEffectivelyMinorBlocked()
+
     when (state.stage) {
-        GameStage.AGE_CONSENT_GATE -> Unit
+        GameStage.AGE_CONSENT_GATE -> {
+            if (isMinorLocked) {
+                BackHandler(enabled = true) { }
+            }
+        }
         GameStage.HOW_TO_PLAY -> {
             if (state.players.isNotEmpty()) {
                 BackHandler(onBack = onContinueFromHowToPlay)
@@ -543,6 +558,7 @@ fun ChullaVidaScreen(
                 titleText = state.regionalProfile.shortTitle,
                 totalShots = state.players.sumOf { it.shotsTaken },
                 hasUpdateAvailable = availableRelease != null,
+                actionsLocked = state.stage == GameStage.AGE_CONSENT_GATE && isMinorLocked,
                 onLeftAction = {
                     feedbackManager.onMenuTap(
                         soundEnabled = state.preferences.soundEnabled,
@@ -558,7 +574,7 @@ fun ChullaVidaScreen(
                     }
                 },
                 onTitleClick = {
-                    if (state.stage != GameStage.REVEAL_CARD) {
+                    if (state.stage != GameStage.REVEAL_CARD && !(state.stage == GameStage.AGE_CONSENT_GATE && isMinorLocked)) {
                         feedbackManager.onMenuTap(
                             soundEnabled = state.preferences.soundEnabled,
                             hapticsEnabled = state.preferences.hapticsEnabled
@@ -567,11 +583,13 @@ fun ChullaVidaScreen(
                     }
                 },
                 onOpenScoreboard = {
-                    feedbackManager.onMenuTap(
-                        soundEnabled = state.preferences.soundEnabled,
-                        hapticsEnabled = state.preferences.hapticsEnabled
-                    )
-                    showScoreboardSheet = true
+                    if (!(state.stage == GameStage.AGE_CONSENT_GATE && isMinorLocked)) {
+                        feedbackManager.onMenuTap(
+                            soundEnabled = state.preferences.soundEnabled,
+                            hapticsEnabled = state.preferences.hapticsEnabled
+                        )
+                        showScoreboardSheet = true
+                    }
                 }
             )
 
@@ -579,11 +597,11 @@ fun ChullaVidaScreen(
                 targetState = state.stage,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    (fadeIn(tween(240)) +
-                        slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 20 } +
-                        scaleIn(initialScale = 0.965f, animationSpec = tween(250))) togetherWith
-                        (fadeOut(tween(150)) +
-                            scaleOut(targetScale = 0.985f, animationSpec = tween(150)))
+                    (fadeIn(tween(200)) +
+                        slideInVertically(tween(215, easing = FastOutSlowInEasing)) { it / 24 } +
+                        scaleIn(initialScale = 0.972f, animationSpec = tween(210))) togetherWith
+                        (fadeOut(tween(135)) +
+                            scaleOut(targetScale = 0.986f, animationSpec = tween(135)))
                 },
                 label = "menu_stage_transition"
             ) { targetStage ->
@@ -613,7 +631,17 @@ fun ChullaVidaScreen(
                                         feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                         onSetMutualConsentConfirmed(checked)
                                     },
+                                    onSetBirthDayInput = onSetBirthDayInput,
+                                    onSetBirthMonthInput = onSetBirthMonthInput,
                                     onSetBirthYearInput = onSetBirthYearInput,
+                                    onConfirmBirthDate = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        onConfirmBirthDate()
+                                    },
+                                    onEditBirthDate = {
+                                        feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
+                                        onEditBirthDate()
+                                    },
                                     onReportMinorDetected = {
                                         feedbackManager.onMenuTap(state.preferences.soundEnabled, state.preferences.hapticsEnabled)
                                         onReportMinorDetected()
@@ -867,18 +895,15 @@ fun ChullaVidaScreen(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(50),
-                                                        color = if (assignedNumber == 1 && player.diceTotal != null) QuitoGold else RoseContainerDark
-                                                    ) {
-                                                        Text(
-                                                            text = "#$assignedNumber",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = if (assignedNumber == 1 && player.diceTotal != null) InkBlack else PearlText,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                        )
-                                                    }
+                                                    val isFirstPlace = assignedNumber == 1 && player.diceTotal != null
+                                                    NocturnalBadgePill(
+                                                        text = "#$assignedNumber",
+                                                        topColor = if (isFirstPlace) QuitoGold else RoseContainerDark,
+                                                        bottomColor = if (isFirstPlace) Color(0xFFD9A326) else VelvetBurgundy,
+                                                        borderColor = if (isFirstPlace) Color(0xFFFFE59E) else VelvetBorder,
+                                                        textColor = if (isFirstPlace) InkBlack else PearlText,
+                                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                                                    )
                                                     Text(text = player.avatarEmoji, fontSize = 19.sp)
                                                     Text(
                                                         text = player.name,
@@ -923,30 +948,30 @@ fun ChullaVidaScreen(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                     ) {
-                                                        Surface(
-                                                            modifier = Modifier
-                                                                .clip(RoundedCornerShape(50))
-                                                                .clickable {
-                                                                    feedbackManager.onMenuTap(
-                                                                        state.preferences.soundEnabled,
-                                                                        state.preferences.hapticsEnabled
-                                                                    )
-                                                                    val nextGender = when (player.gender) {
-                                                                        PlayerGender.FEMENINO -> PlayerGender.MASCULINO
-                                                                        PlayerGender.MASCULINO -> PlayerGender.NEUTRO
-                                                                        PlayerGender.NEUTRO -> PlayerGender.FEMENINO
-                                                                    }
-                                                                    onUpdatePlayerGender(player.id, nextGender)
-                                                                },
-                                                            shape = RoundedCornerShape(50),
-                                                            color = VelvetBurgundy,
-                                                            border = BorderStroke(1.dp, VelvetBorder)
+                                                        NocturnalActionPill(
+                                                            onClick = {
+                                                                feedbackManager.onMenuTap(
+                                                                    state.preferences.soundEnabled,
+                                                                    state.preferences.hapticsEnabled
+                                                                )
+                                                                val nextGender = when (player.gender) {
+                                                                    PlayerGender.FEMENINO -> PlayerGender.MASCULINO
+                                                                    PlayerGender.MASCULINO -> PlayerGender.NEUTRO
+                                                                    PlayerGender.NEUTRO -> PlayerGender.FEMENINO
+                                                                }
+                                                                onUpdatePlayerGender(player.id, nextGender)
+                                                            },
+                                                            topGradientColor = VelvetWineElevated,
+                                                            bottomGradientColor = VelvetBurgundy,
+                                                            accentBorderColor = RoseGlow.copy(alpha = 0.45f),
+                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                            shadowElevation = 2.dp
                                                         ) {
                                                             Text(
                                                                 text = "${player.gender.badge} ${player.gender.label}",
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = RoseGlow,
-                                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                                fontWeight = FontWeight.SemiBold
                                                             )
                                                         }
                                                         Text(
@@ -972,7 +997,7 @@ fun ChullaVidaScreen(
                                                             size = 34.dp,
                                                             accentColor = CrimsonPrimary
                                                         )
-                                                        FilledTonalButton(
+                                                        NocturnalActionPill(
                                                             onClick = {
                                                                 feedbackManager.onDiceRolled(
                                                                     soundEnabled = state.preferences.soundEnabled,
@@ -981,12 +1006,22 @@ fun ChullaVidaScreen(
                                                                 onRollPlayerDice(player.id)
                                                             },
                                                             enabled = !state.isRollingDice,
-                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                                            modifier = Modifier
-                                                                .minimumInteractiveComponentSize()
-                                                                .testTag("roll_player_${player.id}")
+                                                            topGradientColor = if (player.diceTotal == null) RoseContainerDark else VelvetWineElevated,
+                                                            bottomGradientColor = VelvetBurgundy,
+                                                            accentBorderColor = if (player.diceTotal == null) {
+                                                                QuitoGold.copy(alpha = 0.78f)
+                                                            } else {
+                                                                VelvetBorder
+                                                            },
+                                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                            modifier = Modifier.testTag("roll_player_${player.id}")
                                                         ) {
-                                                            Text(if (player.diceTotal == null) "Tirar" else "Re-tirar")
+                                                            Text(
+                                                                text = if (player.diceTotal == null) "Tirar" else "Re-tirar",
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                color = if (player.diceTotal == null) QuitoGold else PearlText,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
                                                         }
                                                     }
                                                 }
@@ -1425,27 +1460,26 @@ private fun InlineAddPlayerCard(
                         .testTag("inline_player_name_input")
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = "Género:",
                         style = MaterialTheme.typography.labelMedium,
-                        color = DustyRoseText
+                        color = DustyRoseText,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     PlayerGender.entries.forEach { gender ->
                         val selected = resolvedGender == gender
-                        FilterChip(
+                        NocturnalSelectablePill(
+                            label = "${gender.badge} ${gender.label}",
                             selected = selected,
                             onClick = { manualGender = gender },
-                            label = { Text("${gender.badge} ${gender.label}", fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = VelvetBurgundy,
-                                labelColor = PearlText,
-                                selectedContainerColor = RoseContainerDark,
-                                selectedLabelColor = PearlText
-                            ),
+                            accentColor = CrimsonPrimary,
+                            showCheckWhenSelected = false,
+                            fontSize = 12.sp,
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                             modifier = Modifier.testTag("gender_chip_${gender.name.lowercase()}")
                         )
                     }
@@ -1457,13 +1491,26 @@ private fun InlineAddPlayerCard(
                 ) {
                     QuitoContentCatalog.suggestedAvatars.forEach { emoji ->
                         val isSelected = emoji == selectedEmoji
+                        val avatarScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.1f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "avatar_select_scale"
+                        )
                         Surface(
                             modifier = Modifier
                                 .size(40.dp)
+                                .graphicsLayer {
+                                    scaleX = avatarScale
+                                    scaleY = avatarScale
+                                }
                                 .clip(CircleShape)
                                 .clickable { selectedEmoji = emoji },
                             shape = CircleShape,
                             color = if (isSelected) RoseContainerDark else VelvetBurgundy,
+                            shadowElevation = if (isSelected) 4.dp else 0.dp,
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
                                 color = if (isSelected) CrimsonPrimary else VelvetBorder
@@ -1569,27 +1616,27 @@ private fun RevealedCardSection(
                 flipY.animateTo(
                     targetValue = 0f,
                     animationSpec = spring(
-                        dampingRatio = if (isExtremeDare) 0.62f else 0.72f,
-                        stiffness = if (isExtremeDare) 240f else 280f
+                        dampingRatio = if (isExtremeDare) 0.64f else 0.74f,
+                        stiffness = if (isExtremeDare) 280f else 330f
                     )
                 )
             }
             LaunchedEffect(cardAnimKey) {
                 revealScale.animateTo(
-                    targetValue = if (isExtremeDare) 1.07f else 1.03f,
-                    animationSpec = tween(durationMillis = if (isExtremeDare) 220 else 185, easing = FastOutSlowInEasing)
+                    targetValue = if (isExtremeDare) 1.06f else 1.025f,
+                    animationSpec = tween(durationMillis = if (isExtremeDare) 200 else 170, easing = FastOutSlowInEasing)
                 )
                 revealScale.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
+                        stiffness = Spring.StiffnessMedium
                     )
                 )
             }
             LaunchedEffect(cardAnimKey, isExtremeDare) {
                 if (isExtremeDare) {
-                    kotlinx.coroutines.delay(175L)
+                    kotlinx.coroutines.delay(160L)
                     val tremorOffsets = listOf(
                         -11f to 3f,
                         11f to -3f,
@@ -1600,22 +1647,26 @@ private fun RevealedCardSection(
                         0f to 0f
                     )
                     tremorOffsets.forEach { (tx, ty) ->
-                        shakeX.animateTo(tx, tween(38))
+                        shakeX.animateTo(tx, tween(34))
                         shakeY.snapTo(ty)
                     }
                 }
             }
 
-            val infinitePulse = rememberInfiniteTransition(label = "extreme18_card_pulse")
-            val emblemPulseState = infinitePulse.animateFloat(
-                initialValue = 1f,
-                targetValue = if (isExtremeDare) 1.12f else 1.05f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = if (isExtremeDare) 640 else 1050, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "extreme18_emblem_scale"
-            )
+            val emblemPulseState = if (isAdult18Card) {
+                val infinitePulse = rememberInfiniteTransition(label = "extreme18_card_pulse")
+                infinitePulse.animateFloat(
+                    initialValue = 1f,
+                    targetValue = if (isExtremeDare) 1.10f else 1.05f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = if (isExtremeDare) 680 else 1000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "extreme18_emblem_scale"
+                )
+            } else {
+                null
+            }
 
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -1696,23 +1747,20 @@ private fun RevealedCardSection(
                                     letterSpacing = 1.6.sp
                                 )
                                 if (current.isAdult18) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = QuitoGold,
+                                    NocturnalBadgePill(
+                                        text = "+18",
+                                        topColor = QuitoGold,
+                                        bottomColor = Color(0xFFD9A326),
+                                        borderColor = Color(0xFFFFE59E),
+                                        textColor = InkBlack,
+                                        fontSize = 12.sp,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         modifier = Modifier.graphicsLayer {
-                                            val sc = emblemPulseState.value
+                                            val sc = emblemPulseState?.value ?: 1f
                                             scaleX = sc
                                             scaleY = sc
                                         }
-                                    ) {
-                                        Text(
-                                            text = "+18",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = InkBlack,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
+                                    )
                                 }
                             }
 
@@ -1721,7 +1769,7 @@ private fun RevealedCardSection(
                                 modifier = Modifier
                                     .size(92.dp)
                                     .graphicsLayer {
-                                        val sc = emblemPulseState.value
+                                        val sc = emblemPulseState?.value ?: 1f
                                         scaleX = sc
                                         scaleY = sc
                                     }
@@ -1735,30 +1783,18 @@ private fun RevealedCardSection(
                                 textAlign = TextAlign.Center
                             )
 
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.White,
-                                shadowElevation = 2.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocalBar,
-                                        contentDescription = null,
-                                        tint = DeckRed,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Reto o ${current.shotsPenalty} $shotWord",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = InkBlack,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                            NocturnalBadgePill(
+                                text = "Reto o ${current.shotsPenalty} $shotWord",
+                                topColor = Color.White,
+                                bottomColor = Color(0xFFF3E4E7),
+                                borderColor = Color.White.copy(alpha = 0.9f),
+                                textColor = InkBlack,
+                                leadingIcon = Icons.Rounded.LocalBar,
+                                iconTint = DeckRed,
+                                fontSize = 13.sp,
+                                letterSpacing = 0.2.sp,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            )
                         }
                     }
 
@@ -2031,6 +2067,7 @@ private fun TopUtilityBar(
     titleText: String,
     totalShots: Int,
     hasUpdateAvailable: Boolean,
+    actionsLocked: Boolean = false,
     onLeftAction: () -> Unit,
     onTitleClick: () -> Unit,
     onOpenScoreboard: () -> Unit
@@ -2047,71 +2084,53 @@ private fun TopUtilityBar(
                 Spacer(modifier = Modifier.width(84.dp))
             }
             GameStage.REVEAL_CARD -> {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = RoseContainerDark,
-                    border = BorderStroke(1.dp, CrimsonPrimary.copy(alpha = 0.55f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Carta bloqueada",
-                            tint = RoseGlow,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Fijada",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = PearlText
-                        )
-                    }
-                }
+                NocturnalBadgePill(
+                    text = "Fijada",
+                    topColor = RoseContainerDark,
+                    bottomColor = CrimsonDeep.copy(alpha = 0.85f),
+                    borderColor = CrimsonPrimary.copy(alpha = 0.65f),
+                    textColor = PearlText,
+                    leadingIcon = Icons.Rounded.Lock,
+                    iconTint = RoseGlow,
+                    fontSize = 12.sp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                )
             }
             else -> {
-                Surface(
+                val (icon, label, desc) = when (stage) {
+                    GameStage.HOW_TO_PLAY -> Triple(Icons.Rounded.Casino, "Jugar", "Ir a los dados")
+                    GameStage.DICE_ORDER -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, "Guía", "Ver explicación del juego")
+                    GameStage.PICK_CARD -> Triple(Icons.Rounded.Casino, "Dados", "Volver a dados y jugadores")
+                    GameStage.GAME_FINISHED -> Triple(Icons.Rounded.Refresh, "Nueva", "Empezar nueva partida")
+                    GameStage.AGE_CONSENT_GATE, GameStage.REVEAL_CARD -> Triple(Icons.Rounded.Lock, "", "")
+                }
+                NocturnalActionPill(
                     onClick = onLeftAction,
-                    shape = RoundedCornerShape(50),
-                    color = VelvetWineSurface,
-                    border = BorderStroke(1.dp, VelvetBorder),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("top_left_action_button")
+                    topGradientColor = VelvetWineElevated,
+                    bottomGradientColor = VelvetBurgundy,
+                    accentBorderColor = VelvetBorder,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+                    modifier = Modifier.testTag("top_left_action_button")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val (icon, label, desc) = when (stage) {
-                            GameStage.HOW_TO_PLAY -> Triple(Icons.Rounded.Casino, "Jugar", "Ir a los dados")
-                            GameStage.DICE_ORDER -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, "Guía", "Ver explicación del juego")
-                            GameStage.PICK_CARD -> Triple(Icons.Rounded.Casino, "Dados", "Volver a dados y jugadores")
-                            GameStage.GAME_FINISHED -> Triple(Icons.Rounded.Refresh, "Nueva", "Empezar nueva partida")
-                            GameStage.AGE_CONSENT_GATE, GameStage.REVEAL_CARD -> Triple(Icons.Rounded.Lock, "", "")
-                        }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = desc,
-                            tint = RoseGlow,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = PearlText
-                        )
-                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = desc,
+                        tint = RoseGlow,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PearlText,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
 
         Surface(
             onClick = onTitleClick,
-            enabled = stage != GameStage.REVEAL_CARD,
+            enabled = stage != GameStage.REVEAL_CARD && !actionsLocked,
             shape = RoundedCornerShape(50),
             color = Color.Transparent,
             modifier = Modifier
@@ -2132,32 +2151,27 @@ private fun TopUtilityBar(
             )
         }
 
-        Surface(
+        NocturnalActionPill(
             onClick = onOpenScoreboard,
-            shape = RoundedCornerShape(50),
-            color = if (hasUpdateAvailable) RoseContainerDark else VelvetWineSurface,
-            border = BorderStroke(1.dp, if (hasUpdateAvailable) QuitoGold else VelvetBorder),
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("open_scoreboard_button")
+            enabled = !actionsLocked,
+            topGradientColor = if (hasUpdateAvailable) RoseContainerDark else VelvetWineElevated,
+            bottomGradientColor = VelvetBurgundy,
+            accentBorderColor = if (hasUpdateAvailable) QuitoGold else VelvetBorder,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.testTag("open_scoreboard_button")
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (hasUpdateAvailable) Icons.Rounded.SystemUpdate else Icons.Rounded.EmojiEvents,
-                    contentDescription = if (hasUpdateAvailable) "Actualización disponible y marcador" else "Marcador y shots",
-                    tint = QuitoGold,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (hasUpdateAvailable) "APK • 🥃 $totalShots" else "🥃 $totalShots",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = PearlText
-                )
-            }
+            Icon(
+                imageVector = if (hasUpdateAvailable) Icons.Rounded.SystemUpdate else Icons.Rounded.EmojiEvents,
+                contentDescription = if (hasUpdateAvailable) "Actualización disponible y marcador" else "Marcador y shots",
+                tint = QuitoGold,
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = if (hasUpdateAvailable) "APK • 🥃 $totalShots" else "🥃 $totalShots",
+                style = MaterialTheme.typography.labelLarge,
+                color = PearlText,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -2209,16 +2223,26 @@ private fun ActivePlayerBanner(
                 )
             }
             if (showSkipButton) {
-                FilledTonalButton(
+                NocturnalActionPill(
                     onClick = onNextPlayer,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("skip_turn_button")
+                    topGradientColor = VelvetWineElevated,
+                    bottomGradientColor = VelvetBurgundy,
+                    accentBorderColor = RoseGlow.copy(alpha = 0.5f),
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("skip_turn_button")
                 ) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Siguiente turno", modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Pasar")
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = "Siguiente turno",
+                        tint = RoseGlow,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = "Pasar",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PearlText,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -2290,23 +2314,23 @@ private fun DeckPickerCard(
         }
         source.count { it.intensity == intensity }
     }
-    val deckPulseTransition = rememberInfiniteTransition(label = "deck_picker_18_pulse")
-    val deckEmblemPulseState = deckPulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = when (intensity) {
-            ChallengeIntensity.PICANTE_18 -> 1.10f
-            ChallengeIntensity.INTERMEDIO -> 1.05f
-            ChallengeIntensity.SUAVE -> 1.02f
-        },
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (intensity == ChallengeIntensity.PICANTE_18) 760 else 1100,
-                easing = FastOutSlowInEasing
+    val deckEmblemPulseState = if (intensity != ChallengeIntensity.SUAVE) {
+        val deckPulseTransition = rememberInfiniteTransition(label = "deck_picker_18_pulse")
+        deckPulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = if (intensity == ChallengeIntensity.PICANTE_18) 1.09f else 1.045f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (intensity == ChallengeIntensity.PICANTE_18) 780 else 1120,
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
             ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "deck_picker_emblem_scale"
-    )
+            label = "deck_picker_emblem_scale"
+        )
+    } else {
+        null
+    }
 
     StackedDeckCardFrame(
         intensity = intensity,
@@ -2350,7 +2374,7 @@ private fun DeckPickerCard(
                 modifier = Modifier
                     .size(54.dp)
                     .graphicsLayer {
-                        val sc = deckEmblemPulseState.value
+                        val sc = deckEmblemPulseState?.value ?: 1f
                         scaleX = sc
                         scaleY = sc
                     }
@@ -2360,30 +2384,24 @@ private fun DeckPickerCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.White
-                ) {
-                    Text(
-                        text = intensity.shotTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = InkBlack.copy(alpha = 0.45f)
-                ) {
-                    Text(
-                        text = "+$questionPts-$darePts pts",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuitoGold,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+                NocturnalBadgePill(
+                    text = intensity.shotTag,
+                    topColor = Color.White,
+                    bottomColor = Color(0xFFEBDCE0),
+                    borderColor = Color.White.copy(alpha = 0.88f),
+                    textColor = InkBlack,
+                    fontSize = 10.sp,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                )
+                NocturnalBadgePill(
+                    text = "+$questionPts-$darePts pts",
+                    topColor = InkBlack.copy(alpha = 0.58f),
+                    bottomColor = InkBlack.copy(alpha = 0.78f),
+                    borderColor = QuitoGold.copy(alpha = 0.55f),
+                    textColor = QuitoGold,
+                    fontSize = 10.sp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                )
                 Text(
                     text = "$cardCount cartas",
                     style = MaterialTheme.typography.labelSmall,
@@ -2523,30 +2541,42 @@ private fun RegionalGpsBannerCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            FilledTonalButton(
+            NocturnalActionPill(
                 onClick = onDetectGps,
                 enabled = !isDetectingLocation,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("gps_refresh_button")
+                topGradientColor = VelvetWineElevated,
+                bottomGradientColor = VelvetBurgundy,
+                accentBorderColor = QuitoGold.copy(alpha = 0.65f),
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
+                modifier = Modifier.testTag("gps_refresh_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MyLocation,
                     contentDescription = "Detectar ubicación por GPS",
-                    modifier = Modifier.size(16.dp)
+                    tint = QuitoGold,
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(if (isDetectingLocation) "..." else "GPS")
+                Text(
+                    text = if (isDetectingLocation) "..." else "GPS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PearlText,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            TextButton(
+            NocturnalActionPill(
                 onClick = onOpenRegionPicker,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("change_region_button")
+                topGradientColor = RoseContainerDark,
+                bottomGradientColor = VelvetBurgundy,
+                accentBorderColor = RoseGlow.copy(alpha = 0.45f),
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
+                modifier = Modifier.testTag("change_region_button")
             ) {
-                Text("Cambiar", color = RoseGlow)
+                Text(
+                    text = "Cambiar",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = RoseGlow,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -2685,34 +2715,13 @@ private fun PartnerSelectionCard(
             ) {
                 otherPlayers.forEach { partner ->
                     val selected = partner.id == selectedPartnerId
-                    FilterChip(
+                    NocturnalSelectablePill(
+                        label = "${partner.avatarEmoji} ${partner.name}",
                         selected = selected,
                         onClick = { onSelectPartner(partner.id) },
-                        label = {
-                            Text(
-                                text = "${partner.avatarEmoji} ${partner.name}",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        leadingIcon = if (selected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Elegido",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        } else null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = VelvetBurgundy,
-                            labelColor = PearlText,
-                            selectedContainerColor = RoseContainerDark,
-                            selectedLabelColor = PearlText,
-                            selectedLeadingIconColor = RoseGlow
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("partner_chip_${partner.id}")
+                        accentColor = CrimsonPrimary,
+                        showCheckWhenSelected = true,
+                        modifier = Modifier.testTag("partner_chip_${partner.id}")
                     )
                 }
             }
@@ -2766,24 +2775,14 @@ private fun TargetWinnerScoreCard(
             ) {
                 options.forEach { goal ->
                     val selected = goal == selectedScore
-                    FilterChip(
+                    NocturnalSelectablePill(
+                        label = "$goal pts",
                         selected = selected,
                         onClick = { onSelectScore(goal) },
-                        label = {
-                            Text(
-                                text = "$goal pts",
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = VelvetBurgundy,
-                            labelColor = PearlText,
-                            selectedContainerColor = RoseContainerDark,
-                            selectedLabelColor = QuitoGold
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("target_score_chip_$goal")
+                        accentColor = QuitoGold,
+                        selectedTextColor = QuitoGold,
+                        showCheckWhenSelected = true,
+                        modifier = Modifier.testTag("target_score_chip_$goal")
                     )
                 }
             }

@@ -12,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,17 +36,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ChallengeIntensity
 import com.example.ui.theme.ChullaVidaTheme
+import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.DeckRed
 import com.example.ui.theme.DustyRoseText
@@ -80,7 +85,8 @@ private data class EmberParticle(
 )
 
 /**
- * Fondo animado exclusivo para cartas extremas (+18):
+ * Fondo animado exclusivo para cartas extremas (+18) con caché de pinceles y transformaciones
+ * por GPU (`drawWithCache`) para evitar asignaciones de memoria durante la animación:
  * - Onda expansiva inicial (shockwave doble carmesí y dorado) al destapar la carta.
  * - Aura pulsante de calor nocturno detrás del naipe.
  * - Partículas ascendentes tipo chispas/brasas flotando suavemente sin bloquear toques.
@@ -95,7 +101,7 @@ fun Extreme18BackdropEffects(
         shockwaveProgress.snapTo(0f)
         shockwaveProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 920, easing = FastOutSlowInEasing)
         )
     }
 
@@ -140,83 +146,100 @@ fun Extreme18BackdropEffects(
         )
     }
 
-    Canvas(modifier = modifier) {
-        val emberPhase = emberPhaseState.value
-        val auraPulse = auraPulseState.value
-        val center = Offset(size.width / 2f, size.height * 0.44f)
-        val maxRingRadius = size.minDimension * 0.68f
-
-        // Aura radial pulsante carmesí-dorado detrás del mazo
-        drawCircle(
-            brush = Brush.radialGradient(
+    Box(
+        modifier = modifier.drawWithCache {
+            val center = Offset(size.width / 2f, size.height * 0.44f)
+            val maxRingRadius = size.minDimension * 0.68f
+            val auraRadius = (maxRingRadius * 0.95f).coerceAtLeast(1f)
+            val auraBrush = Brush.radialGradient(
                 colors = listOf(
-                    CrimsonPrimary.copy(alpha = 0.28f * auraPulse),
-                    QuitoGold.copy(alpha = 0.10f * auraPulse),
+                    CrimsonPrimary.copy(alpha = 0.28f),
+                    QuitoGold.copy(alpha = 0.10f),
                     Color.Transparent
                 ),
                 center = center,
-                radius = maxRingRadius * 0.95f
-            ),
-            radius = maxRingRadius * 0.95f,
-            center = center
-        )
-
-        // Onda expansiva doble al revelar la carta +18
-        val sw = shockwaveProgress.value
-        if (sw in 0.01f..0.99f) {
-            val r1 = maxRingRadius * (0.20f + 0.95f * sw)
-            val alpha1 = (1f - sw).coerceIn(0f, 1f)
-            drawCircle(
-                color = QuitoGold.copy(alpha = 0.72f * alpha1),
-                radius = r1,
-                center = center,
-                style = Stroke(width = (5.dp.toPx() * (1f - sw * 0.65f)).coerceAtLeast(1.dp.toPx()))
+                radius = auraRadius
             )
+            val stroke1MaxPx = 5.dp.toPx()
+            val stroke2MaxPx = 3.5.dp.toPx()
+            val minStrokePx = 1.dp.toPx()
+            val radiiPx = FloatArray(particles.size) { particles[it].radiusDp.dp.toPx() }
+            val haloRadiiPx = FloatArray(particles.size) { particles[it].radiusDp.dp.toPx() * 2.1f }
+            val swayPx = FloatArray(particles.size) { particles[it].swayAmplitudeDp.dp.toPx() }
 
-            val sw2 = ((sw - 0.14f) / 0.86f).coerceIn(0f, 1f)
-            if (sw2 > 0f) {
-                val r2 = maxRingRadius * (0.15f + 0.92f * sw2)
-                val alpha2 = (1f - sw2).coerceIn(0f, 1f)
+            onDrawBehind {
+                val emberPhase = emberPhaseState.value
+                val auraPulse = auraPulseState.value
+
+                // Aura radial pulsante pre-cacheada
                 drawCircle(
-                    color = RoseGlow.copy(alpha = 0.80f * alpha2),
-                    radius = r2,
+                    brush = auraBrush,
+                    radius = auraRadius,
                     center = center,
-                    style = Stroke(width = (3.5.dp.toPx() * (1f - sw2 * 0.5f)).coerceAtLeast(1.dp.toPx()))
+                    alpha = auraPulse
                 )
+
+                // Onda expansiva doble al revelar la carta +18
+                val sw = shockwaveProgress.value
+                if (sw in 0.01f..0.99f) {
+                    val r1 = maxRingRadius * (0.20f + 0.95f * sw)
+                    val alpha1 = (1f - sw).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = QuitoGold,
+                        radius = r1,
+                        center = center,
+                        alpha = 0.72f * alpha1,
+                        style = Stroke(width = (stroke1MaxPx * (1f - sw * 0.65f)).coerceAtLeast(minStrokePx))
+                    )
+
+                    val sw2 = ((sw - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                    if (sw2 > 0f) {
+                        val r2 = maxRingRadius * (0.15f + 0.92f * sw2)
+                        val alpha2 = (1f - sw2).coerceIn(0f, 1f)
+                        drawCircle(
+                            color = RoseGlow,
+                            radius = r2,
+                            center = center,
+                            alpha = 0.80f * alpha2,
+                            style = Stroke(width = (stroke2MaxPx * (1f - sw2 * 0.5f)).coerceAtLeast(minStrokePx))
+                        )
+                    }
+                }
+
+                // Chispas / brasas ascendentes continuas
+                for (idx in particles.indices) {
+                    val p = particles[idx]
+                    val progress = (emberPhase * p.speedMultiplier + p.phaseOffset) % 1f
+                    val y = size.height * (1.02f - 1.08f * progress)
+                    val sway = sin(progress * 2f * PI + p.phaseOffset * 6f).toFloat() * swayPx[idx]
+                    val x = (size.width * p.startXFraction + sway).coerceIn(0f, size.width)
+                    val fadeIn = (progress / 0.18f).coerceIn(0f, 1f)
+                    val fadeOut = ((1f - progress) / 0.25f).coerceIn(0f, 1f)
+                    val alpha = fadeIn * fadeOut * (0.45f + 0.45f * auraPulse)
+                    val baseColor = if (p.isGold) QuitoGold else RoseGlow
+                    val pos = Offset(x, y)
+
+                    drawCircle(
+                        color = baseColor,
+                        radius = haloRadiiPx[idx],
+                        center = pos,
+                        alpha = alpha * 0.35f
+                    )
+                    drawCircle(
+                        color = baseColor,
+                        radius = radiiPx[idx],
+                        center = pos,
+                        alpha = alpha
+                    )
+                }
             }
         }
-
-        // Chispas / brasas ascendentes continuas
-        for (idx in particles.indices) {
-            val p = particles[idx]
-            val progress = (emberPhase * p.speedMultiplier + p.phaseOffset) % 1f
-            val y = size.height * (1.02f - 1.08f * progress)
-            val sway = sin((progress * 2f * PI + p.phaseOffset * 6f).toDouble()).toFloat() *
-                p.swayAmplitudeDp.dp.toPx()
-            val x = (size.width * p.startXFraction + sway).coerceIn(0f, size.width)
-            val fadeIn = (progress / 0.18f).coerceIn(0f, 1f)
-            val fadeOut = ((1f - progress) / 0.25f).coerceIn(0f, 1f)
-            val alpha = fadeIn * fadeOut * (0.45f + 0.45f * auraPulse)
-            val baseColor = if (p.isGold) QuitoGold else RoseGlow
-            val r = p.radiusDp.dp.toPx()
-            val pos = Offset(x, y)
-
-            drawCircle(
-                color = baseColor.copy(alpha = alpha * 0.35f),
-                radius = r * 2.1f,
-                center = pos
-            )
-            drawCircle(
-                color = baseColor.copy(alpha = alpha),
-                radius = r,
-                center = pos
-            )
-        }
-    }
+    )
 }
 
 /**
- * Superposición de destello metálico diagonal y borde pulsante sobre el cuerpo de la carta +18.
+ * Superposición de destello metálico diagonal y borde pulsante sobre el cuerpo de la carta +18
+ * optimizada con `drawWithCache` y `clipPath`.
  */
 @Composable
 fun Extreme18CardSheenOverlay(
@@ -228,7 +251,7 @@ fun Extreme18CardSheenOverlay(
         sheenAnim.snapTo(-0.5f)
         sheenAnim.animateTo(
             targetValue = 1.6f,
-            animationSpec = tween(durationMillis = 820, delayMillis = 220, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 820, delayMillis = 200, easing = FastOutSlowInEasing)
         )
     }
 
@@ -243,49 +266,77 @@ fun Extreme18CardSheenOverlay(
         label = "border_glow_alpha"
     )
 
-    Canvas(modifier = modifier) {
-        val glowAlpha = glowAlphaState.value
-        val corner = CornerRadius(22.dp.toPx(), 22.dp.toPx())
-
-        // Borde neón pulsante dorado/carmesí
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    QuitoGold.copy(alpha = glowAlpha),
-                    RoseGlow.copy(alpha = glowAlpha * 0.85f),
-                    QuitoGold.copy(alpha = glowAlpha)
-                )
-            ),
-            topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-            size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-            cornerRadius = corner,
-            style = Stroke(width = 2.6.dp.toPx())
-        )
-
-        // Barrido luminoso diagonal al revelar la carta
-        val progress = sheenAnim.value
-        if (progress in -0.45f..1.55f) {
-            val bandX = size.width * progress
-            val bandWidth = size.width * 0.42f
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        QuitoGold.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.26f),
-                        Color.Transparent
-                    ),
-                    start = Offset(bandX - bandWidth, 0f),
-                    end = Offset(bandX + bandWidth, size.height * 0.75f)
-                ),
-                cornerRadius = corner
+    Box(
+        modifier = modifier.drawWithCache {
+            val corner = CornerRadius(22.dp.toPx(), 22.dp.toPx())
+            val borderInset = 1.dp.toPx()
+            val borderTopLeft = Offset(borderInset, borderInset)
+            val borderSize = Size(
+                (size.width - borderInset * 2f).coerceAtLeast(0f),
+                (size.height - borderInset * 2f).coerceAtLeast(0f)
             )
+            val borderStroke = Stroke(width = 2.6.dp.toPx())
+            val borderBrush = Brush.linearGradient(
+                colors = listOf(QuitoGold, RoseGlow.copy(alpha = 0.85f), QuitoGold),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            )
+            val bandW = (size.width * 0.42f).coerceAtLeast(1f)
+            val sheenBrush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    QuitoGold.copy(alpha = 0.24f),
+                    Color.White.copy(alpha = 0.26f),
+                    Color.Transparent
+                ),
+                start = Offset(-bandW, 0f),
+                end = Offset(bandW, size.height * 0.75f)
+            )
+            val cardClipPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        cornerRadius = corner
+                    )
+                )
+            }
+
+            onDrawBehind {
+                val glowAlpha = glowAlphaState.value
+                drawRoundRect(
+                    brush = borderBrush,
+                    topLeft = borderTopLeft,
+                    size = borderSize,
+                    cornerRadius = corner,
+                    alpha = glowAlpha,
+                    style = borderStroke
+                )
+
+                val progress = sheenAnim.value
+                if (progress in -0.45f..1.55f) {
+                    val shiftX = size.width * progress
+                    clipPath(cardClipPath) {
+                        withTransform({
+                            translate(left = shiftX, top = 0f)
+                        }) {
+                            drawRect(
+                                brush = sheenBrush,
+                                topLeft = Offset(-bandW, 0f),
+                                size = Size(bandW * 2f, size.height)
+                            )
+                        }
+                    }
+                }
+            }
         }
-    }
+    )
 }
 
 /**
- * Insignia superior animada que anuncia un reto o pregunta extrema +18.
+ * Insignia superior animada estilo joya nocturna que anuncia un reto o pregunta extrema +18.
  */
 @Composable
 fun Extreme18AlertPill(
@@ -295,14 +346,23 @@ fun Extreme18AlertPill(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "extreme18_pill_pulse")
     val pulseScaleState = infiniteTransition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.045f,
+        initialValue = 0.975f,
+        targetValue = 1.038f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pill_pulse_scale"
     )
+    val rimBrush = remember {
+        Brush.horizontalGradient(
+            listOf(
+                QuitoGold.copy(alpha = 0.92f),
+                RoseGlow,
+                QuitoGold.copy(alpha = 0.92f)
+            )
+        )
+    }
 
     Surface(
         modifier = modifier
@@ -313,39 +373,47 @@ fun Extreme18AlertPill(
             }
             .testTag("extreme_18_alert_pill"),
         shape = RoundedCornerShape(50),
-        color = RoseContainerDark,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.5.dp, QuitoGold)
+        color = Color.Transparent,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.5.dp, rimBrush)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            modifier = Modifier.background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF641528), RoseContainerDark, CrimsonDeep)
+                )
+            )
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Whatshot,
-                contentDescription = null,
-                tint = QuitoGold,
-                modifier = Modifier.size(17.dp)
-            )
-            Text(
-                text = when {
-                    isCouplesMode && isDare -> "ALERTA: PASIÓN EN PAREJA +18"
-                    isCouplesMode -> "ALERTA: CONFESIÓN ÍNTIMA +18"
-                    isDare -> "ALERTA: RETO EXTREMO +18"
-                    else -> "ALERTA: PREGUNTA PICANTE +18"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = PearlText,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.9.sp
-            )
-            Icon(
-                imageVector = Icons.Rounded.LocalFireDepartment,
-                contentDescription = null,
-                tint = DeckRed,
-                modifier = Modifier.size(17.dp)
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Whatshot,
+                    contentDescription = null,
+                    tint = QuitoGold,
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = when {
+                        isCouplesMode && isDare -> "ALERTA: PASIÓN EN PAREJA +18"
+                        isCouplesMode -> "ALERTA: CONFESIÓN ÍNTIMA +18"
+                        isDare -> "ALERTA: RETO EXTREMO +18"
+                        else -> "ALERTA: PREGUNTA PICANTE +18"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PearlText,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.9.sp
+                )
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = DeckRed,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
     }
 }
@@ -419,7 +487,8 @@ fun Extreme18DevilLaughIntro(
     isCouplesMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val popInScale = remember { Animatable(0.45f) }
+    val popInScale = remember { Animatable(0.55f) }
+    val density = LocalDensity.current.density
     LaunchedEffect(Unit) {
         popInScale.animateTo(
             targetValue = 1f,
@@ -513,44 +582,46 @@ fun Extreme18DevilLaughIntro(
                 Extreme18AlertPill(isDare = isDare, isCouplesMode = isCouplesMode)
 
                 Box(
-                    modifier = Modifier
-                        .size(190.dp),
+                    modifier = Modifier.size(190.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Anillos de energía detrás del diablito
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    CrimsonPrimary.copy(alpha = 0.55f),
-                                    QuitoGold.copy(alpha = 0.20f),
-                                    Color.Transparent
-                                ),
-                                center = c,
-                                radius = size.minDimension * 0.48f
-                            ),
-                            radius = size.minDimension * 0.48f,
-                            center = c
-                        )
-                        drawCircle(
-                            color = QuitoGold.copy(alpha = 0.55f),
-                            radius = size.minDimension * 0.36f,
-                            center = c,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-                    }
+                    // Anillos de energía pre-cacheados detrás del diablito
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .drawWithCache {
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                val rOuter = size.minDimension * 0.48f
+                                val rRing = size.minDimension * 0.36f
+                                val radial = Brush.radialGradient(
+                                    colors = listOf(
+                                        CrimsonPrimary.copy(alpha = 0.55f),
+                                        QuitoGold.copy(alpha = 0.20f),
+                                        Color.Transparent
+                                    ),
+                                    center = c,
+                                    radius = rOuter
+                                )
+                                val ringStroke = Stroke(width = 2.dp.toPx())
+                                val ringColor = QuitoGold.copy(alpha = 0.55f)
+                                onDrawBehind {
+                                    drawCircle(brush = radial, radius = rOuter, center = c)
+                                    drawCircle(color = ringColor, radius = rRing, center = c, style = ringStroke)
+                                }
+                            }
+                    )
 
-                    // Globos de risa animándose alrededor (GPU graphicsLayer en vez de relayout)
+                    // Globos de risa en formato píldora nocturna
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = QuitoGold,
                         shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .offset(x = 8.dp, y = 16.dp)
                             .graphicsLayer {
-                                translationY = bubbleFloatState.value.dp.toPx()
+                                translationY = bubbleFloatState.value * density
                             }
                     ) {
                         Text(
@@ -570,7 +641,7 @@ fun Extreme18DevilLaughIntro(
                             .align(Alignment.TopEnd)
                             .offset(x = (-10).dp, y = 24.dp)
                             .graphicsLayer {
-                                translationY = (-bubbleFloatState.value * 0.7f).dp.toPx()
+                                translationY = (-bubbleFloatState.value * 0.7f) * density
                             }
                     ) {
                         Text(
@@ -582,14 +653,13 @@ fun Extreme18DevilLaughIntro(
                         )
                     }
 
-                    // Emoji del diablito riéndose y saltando
                     Text(
                         text = "😈",
                         fontSize = 96.sp,
                         modifier = Modifier
                             .graphicsLayer {
                                 val squash = laughSquashState.value
-                                translationY = laughJumpYState.value.dp.toPx()
+                                translationY = laughJumpYState.value * density
                                 rotationZ = laughTiltZState.value
                                 scaleX = squash
                                 scaleY = 2.08f - squash * 0.96f
@@ -645,4 +715,3 @@ private fun Extreme18DevilLaughPreview() {
         }
     }
 }
-

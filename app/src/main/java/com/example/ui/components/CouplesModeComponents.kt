@@ -35,10 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -138,19 +134,14 @@ fun GameModeSelectorCard(
                         enter = fadeIn(tween(200)) + expandVertically(tween(200)),
                         exit = fadeOut(tween(160)) + shrinkVertically(tween(160))
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = RoseContainerDark,
-                            border = BorderStroke(1.dp, WingPink)
-                        ) {
-                            Text(
-                                text = "SOLO 2 JUGADORES",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WingPink,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                            )
-                        }
+                        NocturnalBadgePill(
+                            text = "SOLO 2 JUGADORES",
+                            topColor = RoseContainerDark,
+                            bottomColor = VelvetBurgundy,
+                            borderColor = WingPink,
+                            textColor = WingPink,
+                            fontSize = 10.sp
+                        )
                     }
                 }
 
@@ -221,36 +212,20 @@ fun GameModeSelectorCard(
                                     fontWeight = FontWeight.Bold
                                 )
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     CouplesFocus.entries.forEach { focus ->
                                         val isFocused = selectedCouplesFocus == focus
-                                        FilterChip(
+                                        NocturnalSelectablePill(
+                                            label = focus.label,
                                             selected = isFocused,
                                             onClick = { onSelectCouplesFocus(focus) },
-                                            label = {
-                                                Text(
-                                                    text = focus.label,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                containerColor = VelvetWineSurface,
-                                                labelColor = PearlText,
-                                                selectedContainerColor = RoseContainerDark,
-                                                selectedLabelColor = WingPink
-                                            ),
-                                            border = FilterChipDefaults.filterChipBorder(
-                                                enabled = true,
-                                                selected = isFocused,
-                                                borderColor = VelvetBorder,
-                                                selectedBorderColor = WingPink
-                                            ),
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("couples_focus_${focus.name.lowercase()}")
+                                            accentColor = WingPink,
+                                            selectedTextColor = PearlText,
+                                            fontSize = 12.sp,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                            modifier = Modifier.testTag("couples_focus_${focus.name.lowercase()}")
                                         )
                                     }
                                 }
@@ -274,18 +249,20 @@ fun GameModeSelectorCard(
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    FilledTonalButton(
+                                    NocturnalActionPill(
                                         onClick = onTrimToCouple,
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = RoseContainerDark,
-                                            contentColor = PearlText
-                                        ),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("trim_to_couple_button")
+                                        accentBorderColor = WingPink.copy(alpha = 0.8f),
+                                        topGradientColor = RoseContainerDark,
+                                        bottomGradientColor = CrimsonPrimary.copy(alpha = 0.4f),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                        modifier = Modifier.testTag("trim_to_couple_button")
                                     ) {
-                                        Text("Dejar 2 primeros", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = "Dejar 2 primeros",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PearlText
+                                        )
                                     }
                                 }
                             }
@@ -436,19 +413,15 @@ private fun GameModeOptionTile(
                 }
 
                 if (isCouples) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) QuitoGold else VelvetWineSurface
-                    ) {
-                        Text(
-                            text = "CITAS Y PAREJAS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) InkBlack else QuitoGold,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.sp,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
+                    NocturnalBadgePill(
+                        text = "CITAS Y PAREJAS",
+                        topColor = if (selected) QuitoGold else VelvetWineElevated,
+                        bottomColor = if (selected) Color(0xFFD9902B) else VelvetWineSurface,
+                        borderColor = if (selected) Color.White.copy(alpha = 0.5f) else QuitoGold.copy(alpha = 0.4f),
+                        textColor = if (selected) InkBlack else QuitoGold,
+                        fontSize = 10.sp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    )
                 }
 
                 Text(
@@ -544,20 +517,15 @@ fun CouplesModeActiveBanner(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CrimsonPrimary.copy(alpha = 0.3f),
-                    border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.7f))
-                ) {
-                    Text(
-                        text = couplesFocus.shortTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuitoGold,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                NocturnalBadgePill(
+                    text = couplesFocus.shortTag,
+                    topColor = CrimsonPrimary.copy(alpha = 0.4f),
+                    bottomColor = VelvetBurgundy,
+                    borderColor = QuitoGold.copy(alpha = 0.78f),
+                    textColor = QuitoGold,
+                    fontSize = 10.sp,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                )
             }
         }
     }

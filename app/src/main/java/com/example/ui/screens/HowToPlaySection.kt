@@ -46,12 +46,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.data.RegionalCatalog
 import com.example.data.RegionalProfile
 import com.example.data.RegionalStyleId
 import com.example.ui.components.AnimatedMenuEntrance
 import com.example.ui.components.ChullaVidaBoxHeader
 import com.example.ui.components.MenuSheenGlowOverlay
+import com.example.ui.components.NocturnalBadgePill
 import com.example.ui.components.SpringActionButtonContainer
 import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CrimsonPrimary
@@ -284,18 +287,16 @@ fun HowToPlaySection(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         occasions.forEach { occasion ->
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = RoseContainerDark,
-                                border = BorderStroke(1.dp, CrimsonPrimary.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    text = occasion,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = PearlText,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
+                            NocturnalBadgePill(
+                                text = occasion,
+                                topColor = RoseContainerDark,
+                                bottomColor = VelvetBurgundy,
+                                borderColor = CrimsonPrimary.copy(alpha = 0.55f),
+                                textColor = PearlText,
+                                fontSize = 12.sp,
+                                letterSpacing = 0.15.sp,
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                            )
                         }
                     }
                 }

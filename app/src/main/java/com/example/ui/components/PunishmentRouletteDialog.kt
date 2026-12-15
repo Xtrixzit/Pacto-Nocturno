@@ -228,23 +228,19 @@ fun PunishmentRouletteDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = RoseContainerDark,
-                        border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = if (gameMode == GameMode.PAREJAS) {
-                                "💘 RULETA DE PAREJA +18"
-                            } else {
-                                "🎡 RULETA DE CASTIGOS +18"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = QuitoGold,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
+                    NocturnalBadgePill(
+                        text = if (gameMode == GameMode.PAREJAS) {
+                            "💘 RULETA DE PAREJA +18"
+                        } else {
+                            "🎡 RULETA DE CASTIGOS +18"
+                        },
+                        topColor = RoseContainerDark,
+                        bottomColor = VelvetBurgundy,
+                        borderColor = QuitoGold.copy(alpha = 0.72f),
+                        textColor = QuitoGold,
+                        fontSize = 11.5.sp,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                    )
 
                     if (canDismiss) {
                         IconButton(
@@ -290,31 +286,22 @@ fun PunishmentRouletteDialog(
                 }
 
                 // Indicador en vivo bajo la aguja mientras gira
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (isSpinning) RoseContainerDark else VelvetWineSurface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSpinning || selectedPunishment != null) QuitoGold else VelvetBorder
-                    )
-                ) {
-                    Text(
-                        text = when {
-                            selectedPunishment != null ->
-                                "${selectedPunishment.wheelEmoji} ${selectedPunishment.resolvedTitle(regionalProfile, partnerName)}"
-                            isSpinning ->
-                                "${currentPointerOption.wheelEmoji} ${currentPointerOption.wheelShortLabel}"
-                            else ->
-                                "👆 Toca GIRAR o desliza el disco"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selectedPunishment != null) QuitoGold else PearlText,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
+                NocturnalBadgePill(
+                    text = when {
+                        selectedPunishment != null ->
+                            "${selectedPunishment.wheelEmoji} ${selectedPunishment.resolvedTitle(regionalProfile, partnerName)}"
+                        isSpinning ->
+                            "${currentPointerOption.wheelEmoji} ${currentPointerOption.wheelShortLabel}"
+                        else ->
+                            "👆 Toca GIRAR o desliza el disco"
+                    },
+                    topColor = if (isSpinning) RoseContainerDark else VelvetWineSurface,
+                    bottomColor = VelvetBurgundy,
+                    borderColor = if (isSpinning || selectedPunishment != null) QuitoGold else VelvetBorder,
+                    textColor = if (selectedPunishment != null) QuitoGold else PearlText,
+                    fontSize = 13.sp,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 15.dp, vertical = 7.dp)
+                )
 
                 // Ruleta circular interactiva (lee estados dentro del Canvas sin recomponer durante el giro)
                 InteractivePunishmentWheel(
@@ -664,19 +651,15 @@ private fun PunishmentOutcomeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = QuitoGoldDarkContainer,
-                    border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.6f))
-                ) {
-                    Text(
-                        text = option.category.badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuitoGold,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
+                NocturnalBadgePill(
+                    text = option.category.badge,
+                    topColor = QuitoGoldDarkContainer,
+                    bottomColor = VelvetBurgundy,
+                    borderColor = QuitoGold.copy(alpha = 0.65f),
+                    textColor = QuitoGold,
+                    fontSize = 11.sp,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                )
 
                 if (option.extraShots > 0) {
                     val shotWord = if (option.extraShots == 1) {
@@ -684,30 +667,17 @@ private fun PunishmentOutcomeCard(
                     } else {
                         regionalProfile.drinkWordPlural
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = RoseContainerDark,
-                        border = BorderStroke(1.dp, DeckRed)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalBar,
-                                contentDescription = null,
-                                tint = RoseGlow,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "+${option.extraShots} $shotWord",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = PearlText,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    NocturnalBadgePill(
+                        text = "+${option.extraShots} $shotWord",
+                        topColor = RoseContainerDark,
+                        bottomColor = CrimsonDeep,
+                        borderColor = DeckRed,
+                        textColor = PearlText,
+                        leadingIcon = Icons.Rounded.LocalBar,
+                        iconTint = RoseGlow,
+                        fontSize = 11.sp,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
 

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -11,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -33,8 +33,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,11 +81,11 @@ internal data class MysticParticle(
 
 /**
  * Fondo ambiental nocturno presente detrás de todas las pantallas principales de **Pacto Nocturno**:
- * - Niebla animada multicapa que flota suavemente con brumas carmesí, ciruela y oro tenue.
+ * - Niebla animada multicapa con transiciones suaves de intensidad y modo pareja.
  * - Partículas místicas en profundidad (luciérnagas luminosas, chispas y destellos estelares).
  *
- * Optimizado para renderizar directamente en fase de dibujo (`drawWithCache`) leyendo los
- * estados animados dentro del bloque de dibujo para evitar recomposiciones en cada frame.
+ * Pre-cachea todos los `Brush` radiales normalizados y matrices de transformación dentro de
+ * `drawWithCache` para lograr **0 asignaciones de memoria por frame**.
  */
 @Composable
 fun NocturnalAmbientBackdrop(
@@ -94,7 +98,7 @@ fun NocturnalAmbientBackdrop(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 15000, easing = LinearEasing),
+            animation = tween(durationMillis = 15500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ambient_drift_phase"
@@ -103,27 +107,47 @@ fun NocturnalAmbientBackdrop(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 22000, easing = LinearEasing),
+            animation = tween(durationMillis = 23000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ambient_mist_phase"
     )
     val glowPulseState = infinite.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.78f,
+        initialValue = 0.36f,
+        targetValue = 0.80f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3800, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "ambient_glow_pulse"
     )
 
+    val accentBoostState = animateFloatAsState(
+        targetValue = when {
+            intenseAccent -> 1.28f
+            couplesAccent -> 1.15f
+            else -> 1f
+        },
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "ambient_accent_boost"
+    )
+    val mistPrimaryTint by animateColorAsState(
+        targetValue = if (couplesAccent) WingPink else CrimsonPrimary,
+        animationSpec = tween(durationMillis = 520),
+        label = "ambient_primary_tint"
+    )
+    val mistSecondaryTint by animateColorAsState(
+        targetValue = if (couplesAccent) RoseGlow else VelvetBurgundy,
+        animationSpec = tween(durationMillis = 520),
+        label = "ambient_secondary_tint"
+    )
+
     val mistLayers = remember {
         listOf(
-            MysticMistLayer(0.24f, 0.16f, 0.78f, 0.38f, 0.12f, 0.04f, 1.0f, 0.2f, 0.22f, 0),
-            MysticMistLayer(0.76f, 0.34f, 0.82f, 0.42f, 0.14f, 0.05f, 1.0f, 1.9f, 0.18f, 1),
-            MysticMistLayer(0.32f, 0.62f, 0.88f, 0.44f, 0.15f, 0.04f, 1.0f, 3.6f, 0.20f, 2),
-            MysticMistLayer(0.66f, 0.88f, 0.96f, 0.46f, 0.11f, 0.05f, 1.0f, 5.0f, 0.24f, 0),
+            MysticMistLayer(0.24f, 0.16f, 0.78f, 0.38f, 0.12f, 0.04f, 1.0f, 0.2f, 0.24f, 0),
+            MysticMistLayer(0.76f, 0.34f, 0.82f, 0.42f, 0.14f, 0.05f, 1.0f, 1.9f, 0.20f, 1),
+            MysticMistLayer(0.32f, 0.62f, 0.88f, 0.44f, 0.15f, 0.04f, 1.0f, 3.6f, 0.22f, 2),
+            MysticMistLayer(0.66f, 0.88f, 0.96f, 0.46f, 0.11f, 0.05f, 1.0f, 5.0f, 0.25f, 0),
             MysticMistLayer(0.50f, 0.96f, 1.15f, 0.36f, 0.08f, 0.03f, 1.0f, 2.7f, 0.22f, 3)
         )
     }
@@ -156,76 +180,93 @@ fun NocturnalAmbientBackdrop(
             .fillMaxSize()
             .drawWithCache {
                 val twoPi = (2.0 * PI).toFloat()
-                val accentBoost = when {
-                    intenseAccent -> 1.28f
-                    couplesAccent -> 1.14f
-                    else -> 1f
-                }
                 val topCenter = Offset(size.width * 0.5f, size.height * 0.13f)
                 val haloRadius = size.maxDimension * 0.56f
                 val densityPx = density
+
                 val particleRadiiPx = FloatArray(particles.size) { idx ->
                     particles[idx].radiusDp * densityPx
+                }
+                val particleHaloRadiiPx = FloatArray(particles.size) { idx ->
+                    particles[idx].radiusDp * densityPx * 2.55f
                 }
                 val particleDriftPx = FloatArray(particles.size) { idx ->
                     particles[idx].driftDp * densityPx
                 }
+                val particleRayStrokePx = FloatArray(particles.size) { idx ->
+                    (particles[idx].radiusDp * densityPx * 0.45f).coerceAtLeast(1f)
+                }
+                val particleColors = arrayOf(
+                    QuitoGold,
+                    RoseGlow,
+                    WingPink,
+                    Color(0xFFFFD8EC)
+                )
 
-                val mistPrimaryTint = if (couplesAccent) WingPink else CrimsonPrimary
-                val mistSecondaryTint = if (couplesAccent) RoseGlow else VelvetBurgundy
-                val mistDeepTint = CrimsonDeep
-                val mistGoldTint = QuitoGold
+                val unitRadius = 100f
+                fun buildMistUnitBrush(color: Color): Brush = Brush.radialGradient(
+                    colors = listOf(
+                        color.copy(alpha = 0.95f),
+                        color.copy(alpha = 0.36f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = unitRadius
+                )
+
+                val topHaloBrush = Brush.radialGradient(
+                    colors = listOf(
+                        mistPrimaryTint.copy(alpha = 0.24f),
+                        QuitoGold.copy(alpha = 0.09f),
+                        Color.Transparent
+                    ),
+                    center = topCenter,
+                    radius = haloRadius
+                )
+                val mistUnitBrushes = arrayOf(
+                    buildMistUnitBrush(mistPrimaryTint),
+                    buildMistUnitBrush(mistSecondaryTint),
+                    buildMistUnitBrush(CrimsonDeep),
+                    buildMistUnitBrush(QuitoGold)
+                )
 
                 onDrawBehind {
                     val glowPulse = glowPulseState.value
                     val mistPhase = mistPhaseState.value
                     val driftPhase = driftPhaseState.value
+                    val accentBoost = accentBoostState.value
 
-                    // Halo místico superior respirando
+                    // Halo místico superior pre-cacheado
                     drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                mistPrimaryTint.copy(alpha = (0.14f * glowPulse * accentBoost).coerceAtMost(0.30f)),
-                                mistGoldTint.copy(alpha = (0.05f * glowPulse * accentBoost).coerceAtMost(0.14f)),
-                                Color.Transparent
-                            ),
-                            center = topCenter,
-                            radius = haloRadius
-                        ),
+                        brush = topHaloBrush,
                         radius = haloRadius,
-                        center = topCenter
+                        center = topCenter,
+                        alpha = (0.58f * glowPulse * accentBoost).coerceIn(0f, 1f)
                     )
 
-                    // Niebla animada multicapa (volumétrica ovalada suave)
+                    // Niebla animada multicapa con transformación en GPU (0 asignaciones por frame)
                     for (i in mistLayers.indices) {
                         val layer = mistLayers[i]
                         val angle = mistPhase * layer.speedFactor + layer.phaseOffset
                         val cx = size.width * (layer.baseXFraction + sin(angle) * layer.xOrbitFraction)
                         val cy = size.height * (layer.baseYFraction + cos(angle * 0.8f) * layer.yOrbitFraction)
-                        val rx = size.width * layer.widthMultiplier
-                        val ry = size.height * layer.heightMultiplier
-                        val mistColor = when (layer.tintKind) {
-                            0 -> mistPrimaryTint
-                            1 -> mistSecondaryTint
-                            2 -> mistDeepTint
-                            else -> mistGoldTint
-                        }
-                        val layerAlpha = (layer.baseAlpha * (0.72f + 0.28f * glowPulse) * accentBoost)
+                        val rx = (size.width * layer.widthMultiplier) / unitRadius
+                        val ry = (size.height * layer.heightMultiplier) / unitRadius
+                        val mistBrush = mistUnitBrushes[layer.tintKind.coerceIn(0, mistUnitBrushes.lastIndex)]
+                        val layerAlpha = (layer.baseAlpha * (0.74f + 0.26f * glowPulse) * accentBoost)
                             .coerceAtMost(0.32f)
 
-                        drawOval(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    mistColor.copy(alpha = layerAlpha),
-                                    mistColor.copy(alpha = layerAlpha * 0.35f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(cx, cy),
-                                radius = rx.coerceAtLeast(ry)
-                            ),
-                            topLeft = Offset(cx - rx, cy - ry),
-                            size = Size(rx * 2f, ry * 2f)
-                        )
+                        withTransform({
+                            translate(left = cx, top = cy)
+                            scale(scaleX = rx, scaleY = ry, pivot = Offset.Zero)
+                        }) {
+                            drawCircle(
+                                brush = mistBrush,
+                                radius = unitRadius,
+                                center = Offset.Zero,
+                                alpha = layerAlpha
+                            )
+                        }
                     }
 
                     // Partículas místicas ascendentes y destellos estelares
@@ -239,45 +280,42 @@ fun NocturnalAmbientBackdrop(
                         val fadeOut = ((1f - p) / 0.22f).coerceIn(0f, 1f)
                         val twinkle = 0.62f + 0.38f * sin((mistPhase * pItem.twinkleSpeed + pItem.phase * 7f).toDouble()).toFloat()
 
-                        val baseColor = when (pItem.tintType) {
-                            0 -> QuitoGold
-                            1 -> RoseGlow
-                            2 -> WingPink
-                            else -> Color(0xFFFFD8EC)
-                        }
+                        val baseColor = particleColors[pItem.tintType.coerceIn(0, particleColors.lastIndex)]
                         val alpha = (fadeIn * fadeOut * twinkle * (0.28f + 0.26f * glowPulse) * accentBoost)
-                            .coerceAtMost(0.75f)
+                            .coerceAtMost(0.76f)
                         val r = particleRadiiPx[i]
                         val center = Offset(x, y)
 
-                        // Halo difuso exterior de la partícula
                         drawCircle(
-                            color = baseColor.copy(alpha = alpha * 0.22f),
-                            radius = r * 2.5f,
-                            center = center
+                            color = baseColor,
+                            radius = particleHaloRadiiPx[i],
+                            center = center,
+                            alpha = alpha * 0.22f
                         )
-                        // Núcleo luminoso
                         drawCircle(
-                            color = baseColor.copy(alpha = alpha),
+                            color = baseColor,
                             radius = r,
-                            center = center
+                            center = center,
+                            alpha = alpha
                         )
 
-                        // Destello místico en cruz para motas brillantes
                         if (pItem.isStarSparkle && twinkle > 0.72f) {
                             val rayLen = r * (2.6f + 1.1f * twinkle)
-                            val rayColor = Color.White.copy(alpha = (alpha * 0.75f).coerceAtMost(0.65f))
+                            val rayAlpha = (alpha * 0.75f).coerceAtMost(0.65f)
+                            val strokeW = particleRayStrokePx[i]
                             drawLine(
-                                color = rayColor,
+                                color = Color.White,
                                 start = Offset(x - rayLen, y),
                                 end = Offset(x + rayLen, y),
-                                strokeWidth = (r * 0.45f).coerceAtLeast(1f)
+                                strokeWidth = strokeW,
+                                alpha = rayAlpha
                             )
                             drawLine(
-                                color = rayColor,
+                                color = Color.White,
                                 start = Offset(x, y - rayLen),
                                 end = Offset(x, y + rayLen),
-                                strokeWidth = (r * 0.45f).coerceAtLeast(1f)
+                                strokeWidth = strokeW,
+                                alpha = rayAlpha
                             )
                         }
                     }
@@ -288,28 +326,29 @@ fun NocturnalAmbientBackdrop(
 
 /**
  * Envuelve tarjetas, secciones y botones de cada menú para que entren con un desplazamiento
- * elástico escalonado (`staggered spring`) sin recomponer su contenido en cada frame.
+ * elástico escalonado (`staggered spring`) ágil y sin recomponer ni recalcular píxeles por frame.
  */
 @Composable
 fun AnimatedMenuEntrance(
     menuKey: Any,
     index: Int = 0,
-    initialScale: Float = 0.94f,
-    slideDp: Float = 20f,
+    initialScale: Float = 0.955f,
+    slideDp: Float = 16f,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
     val progress = remember(menuKey, index) { Animatable(0f) }
+    val slidePx = with(LocalDensity.current) { slideDp.dp.toPx() }
 
     LaunchedEffect(menuKey, index) {
         progress.snapTo(0f)
-        val delayMs = (index.coerceIn(0, 8) * 44L)
+        val delayMs = (index.coerceIn(0, 6) * 24L)
         if (delayMs > 0L) delay(delayMs)
         progress.animateTo(
             targetValue = 1f,
             animationSpec = spring(
-                dampingRatio = 0.80f,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = 0.78f,
+                stiffness = 460f
             )
         )
     }
@@ -317,9 +356,8 @@ fun AnimatedMenuEntrance(
     Box(
         modifier = modifier.graphicsLayer {
             val p = progress.value
-            val clampedAlpha = p.coerceIn(0f, 1f)
-            alpha = clampedAlpha
-            translationY = ((1f - p) * slideDp).dp.toPx()
+            alpha = p.coerceIn(0f, 1f)
+            translationY = (1f - p) * slidePx
             val sc = initialScale + (1f - initialScale) * p
             scaleX = sc
             scaleY = sc
@@ -330,7 +368,7 @@ fun AnimatedMenuEntrance(
 
 /**
  * Destello metálico diagonal y borde brillante animado reutilizable para cabeceras y tarjetas
- * destacadas de cada menú (sin recomposiciones por frame).
+ * destacadas de cada menú (cero asignaciones por frame gracias a `drawWithCache` + `clipPath`).
  */
 @Composable
 fun MenuSheenGlowOverlay(
@@ -343,8 +381,8 @@ fun MenuSheenGlowOverlay(
 ) {
     val infinite = rememberInfiniteTransition(label = "menu_sheen_glow")
     val sheenProgressState = infinite.animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.9f,
+        initialValue = -0.55f,
+        targetValue = 1.75f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = sweepDurationMs, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
@@ -352,7 +390,7 @@ fun MenuSheenGlowOverlay(
         label = "menu_sheen_sweep"
     )
     val glowAlphaState = infinite.animateFloat(
-        initialValue = 0.25f,
+        initialValue = 0.24f,
         targetValue = 0.72f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
@@ -372,40 +410,64 @@ fun MenuSheenGlowOverlay(
                 (size.width - borderOffsetPx * 2f).coerceAtLeast(0f),
                 (size.height - borderOffsetPx * 2f).coerceAtLeast(0f)
             )
+            val borderBrush = Brush.linearGradient(
+                colors = listOf(
+                    accentColor,
+                    secondaryColor.copy(alpha = 0.75f),
+                    accentColor
+                ),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            )
+            val bandW = (size.width * 0.36f).coerceAtLeast(1f)
+            val sheenBrush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    accentColor.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                start = Offset(-bandW, 0f),
+                end = Offset(bandW, size.height * 0.75f)
+            )
+            val clipRoundedPath = Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        cornerRadius = corner
+                    )
+                )
+            }
+
             onDrawBehind {
                 val glowAlpha = glowAlphaState.value
                 val sheenProgress = sheenProgressState.value
 
                 drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = glowAlpha),
-                            secondaryColor.copy(alpha = glowAlpha * 0.7f),
-                            accentColor.copy(alpha = glowAlpha)
-                        )
-                    ),
+                    brush = borderBrush,
                     topLeft = borderTopLeft,
                     size = borderSize,
                     cornerRadius = corner,
+                    alpha = glowAlpha,
                     style = stroke
                 )
 
-                if (sheenProgress in -0.45f..1.55f) {
-                    val bandX = size.width * sheenProgress
-                    val bandW = size.width * 0.36f
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                accentColor.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            start = Offset(bandX - bandW, 0f),
-                            end = Offset(bandX + bandW, size.height * 0.75f)
-                        ),
-                        cornerRadius = corner
-                    )
+                if (sheenProgress in -0.45f..1.45f) {
+                    val shiftX = size.width * sheenProgress
+                    clipPath(clipRoundedPath) {
+                        withTransform({
+                            translate(left = shiftX, top = 0f)
+                        }) {
+                            drawRect(
+                                brush = sheenBrush,
+                                topLeft = Offset(-bandW, 0f),
+                                size = Size(bandW * 2f, size.height)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -413,8 +475,8 @@ fun MenuSheenGlowOverlay(
 }
 
 /**
- * Envuelve botones o acciones principales con escala elástica al presionar y pulso opcional
- * únicamente cuando `pulseWhenReady == true` (evita animaciones activas ociosas).
+ * Envuelve botones o acciones principales con respuesta táctil elástica de resorte (`spring`)
+ * y pulso sutil cuando está listo para avanzar (`pulseWhenReady == true`).
  */
 @Composable
 fun SpringActionButtonContainer(
@@ -425,7 +487,7 @@ fun SpringActionButtonContainer(
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.955f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -436,9 +498,9 @@ fun SpringActionButtonContainer(
         val pulseTransition = rememberInfiniteTransition(label = "ready_btn_pulse")
         pulseTransition.animateFloat(
             initialValue = 1f,
-            targetValue = 1.022f,
+            targetValue = 1.018f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 880, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 920, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "ready_pulse_scale"
@@ -460,7 +522,7 @@ fun SpringActionButtonContainer(
 
 /**
  * Fondo de celebración para el menú final (`GAME_FINISHED`): halo dorado y chispas festivas
- * orbitando y subiendo detrás de la tarjeta del ganador (sin recomposiciones por frame).
+ * orbitando y subiendo detrás de la tarjeta del ganador con cero asignaciones por frame.
  */
 @Composable
 fun VictoryCelebrationBackdrop(
@@ -486,49 +548,57 @@ fun VictoryCelebrationBackdrop(
         label = "victory_halo_scale"
     )
 
-    Canvas(modifier = modifier) {
-        val burstPhase = burstPhaseState.value
-        val haloScale = haloScaleState.value
-        val center = Offset(size.width * 0.5f, size.height * 0.36f)
-        val maxR = size.minDimension * 0.56f * haloScale
-
-        drawCircle(
-            brush = Brush.radialGradient(
+    Box(
+        modifier = modifier.drawWithCache {
+            val center = Offset(size.width * 0.5f, size.height * 0.36f)
+            val baseR = size.minDimension * 0.56f
+            val liftPx = 18.dp.toPx()
+            val bigR = 3.4.dp.toPx()
+            val smallR = 2.2.dp.toPx()
+            val unitHaloBrush = Brush.radialGradient(
                 colors = listOf(
                     QuitoGold.copy(alpha = 0.28f),
                     CrimsonPrimary.copy(alpha = 0.16f),
                     Color.Transparent
                 ),
-                center = center,
-                radius = maxR
-            ),
-            radius = maxR,
-            center = center
-        )
-
-        val confettiCount = 14
-        val liftPx = 18.dp.toPx()
-        val bigR = 3.4.dp.toPx()
-        val smallR = 2.2.dp.toPx()
-        for (i in 0 until confettiCount) {
-            val angle = (i * (2f * PI / confettiCount)) + burstPhase * 2.2f
-            val cycle = (burstPhase * 1.4f + i * 0.13f) % 1f
-            val dist = size.minDimension * (0.16f + 0.42f * cycle)
-            val px = center.x + cos(angle).toFloat() * dist
-            val py = center.y + sin(angle).toFloat() * dist - cycle * liftPx
-            val alpha = (1f - cycle).coerceIn(0f, 1f) * 0.85f
-            val color = when (i % 3) {
-                0 -> QuitoGold
-                1 -> RoseGlow
-                else -> Color.White
-            }
-            drawCircle(
-                color = color.copy(alpha = alpha),
-                radius = if (i % 2 == 0) bigR else smallR,
-                center = Offset(px, py)
+                center = Offset.Zero,
+                radius = baseR.coerceAtLeast(1f)
             )
+            val confettiColors = arrayOf(QuitoGold, RoseGlow, Color.White)
+            val confettiCount = 14
+
+            onDrawBehind {
+                val burstPhase = burstPhaseState.value
+                val haloScale = haloScaleState.value
+
+                withTransform({
+                    translate(left = center.x, top = center.y)
+                    scale(scaleX = haloScale, scaleY = haloScale, pivot = Offset.Zero)
+                }) {
+                    drawCircle(
+                        brush = unitHaloBrush,
+                        radius = baseR,
+                        center = Offset.Zero
+                    )
+                }
+
+                for (i in 0 until confettiCount) {
+                    val angle = (i * (2f * PI / confettiCount)) + burstPhase * 2.2f
+                    val cycle = (burstPhase * 1.4f + i * 0.13f) % 1f
+                    val dist = size.minDimension * (0.16f + 0.42f * cycle)
+                    val px = center.x + cos(angle).toFloat() * dist
+                    val py = center.y + sin(angle).toFloat() * dist - cycle * liftPx
+                    val alpha = (1f - cycle).coerceIn(0f, 1f) * 0.85f
+                    drawCircle(
+                        color = confettiColors[i % 3],
+                        radius = if (i % 2 == 0) bigR else smallR,
+                        center = Offset(px, py),
+                        alpha = alpha
+                    )
+                }
+            }
         }
-    }
+    )
 }
 
 @Preview(name = "Fondo Ambiental Nocturno con Niebla y Partículas", showBackground = true, backgroundColor = 0xFF0E0509)

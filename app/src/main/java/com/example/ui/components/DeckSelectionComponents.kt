@@ -65,13 +65,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -141,6 +147,13 @@ fun StackedDeckCardFrame(
         label = "deck_press_lift"
     )
 
+    val liftYPx = with(LocalDensity.current) { pressLiftYState.value.dp.toPx() }
+    val tiltXState = animateFloatAsState(
+        targetValue = if (isPressed) 5f else 0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "deck_press_tilt_x"
+    )
+
     val (backTop, backBottom) = when (intensity) {
         ChallengeIntensity.SUAVE -> DeckBlue to DeckBlueDark
         ChallengeIntensity.INTERMEDIO -> DeckGreen to DeckGreenDark
@@ -150,8 +163,8 @@ fun StackedDeckCardFrame(
     val shimmerPhaseState: State<Float> = if (intensity != ChallengeIntensity.SUAVE) {
         val shimmerTransition = rememberInfiniteTransition(label = "deck_shimmer_loop")
         shimmerTransition.animateFloat(
-            initialValue = -0.6f,
-            targetValue = 1.9f,
+            initialValue = -0.55f,
+            targetValue = 1.75f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
                     durationMillis = if (intensity == ChallengeIntensity.PICANTE_18) 2600 else 3600,
@@ -171,7 +184,9 @@ fun StackedDeckCardFrame(
             val sc = pressScaleState.value
             scaleX = sc
             scaleY = sc
-            translationY = pressLiftYState.value.dp.toPx()
+            translationY = liftYPx
+            rotationX = tiltXState.value
+            cameraDistance = 14f * density
         }
     ) {
         // Carta trasera #2 (fondo del mazo)
@@ -226,39 +241,60 @@ fun StackedDeckCardFrame(
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(backTop, backBottom)))
             ) {
-                // Marco interior estilo naipe
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val inset = 9.dp.toPx()
-                    val rectW = size.width - inset * 2
-                    val rectH = size.height - inset * 2
-                    val borderInk = InkBlack.copy(alpha = 0.74f)
-                    drawRoundRect(
-                        color = borderInk,
-                        topLeft = Offset(inset, inset),
-                        size = Size(rectW, rectH),
-                        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                        style = Stroke(width = 1.8.dp.toPx())
-                    )
-
-                    // Destello sutil diagonal que invita a abrir Verde y Roja
-                    val shimmerPhase = shimmerPhaseState.value
-                    if (intensity != ChallengeIntensity.SUAVE && shimmerPhase in -0.5f..1.6f) {
-                        val bandX = size.width * shimmerPhase
-                        val bandW = size.width * 0.45f
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
+                // Marco interior y destello diagonal pre-cacheado
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithCache {
+                            val inset = 9.dp.toPx()
+                            val rectW = (size.width - inset * 2).coerceAtLeast(0f)
+                            val rectH = (size.height - inset * 2).coerceAtLeast(0f)
+                            val borderInk = InkBlack.copy(alpha = 0.74f)
+                            val innerCorner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                            val innerStroke = Stroke(width = 1.8.dp.toPx())
+                            val outerCorner = CornerRadius(22.dp.toPx(), 22.dp.toPx())
+                            val cardClip = Path().apply {
+                                addRoundRect(RoundRect(0f, 0f, size.width, size.height, outerCorner))
+                            }
+                            val bandW = (size.width * 0.45f).coerceAtLeast(1f)
+                            val sheenAlpha = if (intensity == ChallengeIntensity.PICANTE_18) 0.18f else 0.14f
+                            val sheenBrush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.White.copy(alpha = if (intensity == ChallengeIntensity.PICANTE_18) 0.18f else 0.14f),
+                                    Color.White.copy(alpha = sheenAlpha),
                                     Color.Transparent
                                 ),
-                                start = Offset(bandX - bandW, 0f),
-                                end = Offset(bandX + bandW, size.height * 0.7f)
-                            ),
-                            cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx())
-                        )
-                    }
-                }
+                                start = Offset(-bandW, 0f),
+                                end = Offset(bandW, size.height * 0.7f)
+                            )
+
+                            onDrawBehind {
+                                drawRoundRect(
+                                    color = borderInk,
+                                    topLeft = Offset(inset, inset),
+                                    size = Size(rectW, rectH),
+                                    cornerRadius = innerCorner,
+                                    style = innerStroke
+                                )
+
+                                val shimmerPhase = shimmerPhaseState.value
+                                if (intensity != ChallengeIntensity.SUAVE && shimmerPhase in -0.45f..1.45f) {
+                                    val shiftX = size.width * shimmerPhase
+                                    clipPath(cardClip) {
+                                        withTransform({
+                                            translate(left = shiftX, top = 0f)
+                                        }) {
+                                            drawRect(
+                                                brush = sheenBrush,
+                                                topLeft = Offset(-bandW, 0f),
+                                                size = Size(bandW * 2f, size.height)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                )
 
                 content()
             }
@@ -364,43 +400,54 @@ fun DeckSelectionAnimationOverlay(
                 modifier = Modifier.size(width = 250.dp, height = 285.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // Foco luminoso y chispas giratorias detrás del abanico
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val p = progress.value
-                    val fanProgress = sin((p / 0.65f).coerceIn(0f, 1f) * PI).toFloat()
-                    val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
-                    val flipProgress = ((p - 0.74f) / 0.26f).coerceIn(0f, 1f)
+                // Foco luminoso y chispas giratorias pre-cacheados detrás del abanico
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithCache {
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val haloRadius = (size.minDimension * 0.58f).coerceAtLeast(1f)
+                            val haloBrush = Brush.radialGradient(
+                                colors = listOf(
+                                    accentColor.copy(alpha = 0.48f),
+                                    QuitoGold.copy(alpha = 0.16f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = haloRadius
+                            )
+                            val sparkCount = 8
+                            val bigR = 4.dp.toPx()
+                            val smallR = 2.8.dp.toPx()
 
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.42f + 0.18f * liftProgress),
-                                QuitoGold.copy(alpha = 0.16f * liftProgress),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = size.minDimension * 0.58f
-                        ),
-                        radius = size.minDimension * 0.58f,
-                        center = center
-                    )
+                            onDrawBehind {
+                                val p = progress.value
+                                val fanProgress = sin((p / 0.65f).coerceIn(0f, 1f) * PI).toFloat()
+                                val liftProgress = ((p - 0.34f) / 0.42f).coerceIn(0f, 1f)
+                                val flipProgress = ((p - 0.74f) / 0.26f).coerceIn(0f, 1f)
 
-                    val sparkCount = 8
-                    val orbitR = size.minDimension * (0.35f + 0.12f * fanProgress)
-                    val bigR = 4.dp.toPx()
-                    val smallR = 2.8.dp.toPx()
-                    for (k in 0 until sparkCount) {
-                        val angle = (k * (2f * PI / sparkCount)) + p * 3.4f
-                        val sx = center.x + cos(angle).toFloat() * orbitR
-                        val sy = center.y + sin(angle).toFloat() * orbitR
-                        drawCircle(
-                            color = (if (k % 2 == 0) QuitoGold else accentColor).copy(alpha = 0.72f * (1f - flipProgress * 0.6f)),
-                            radius = if (k % 2 == 0) bigR else smallR,
-                            center = Offset(sx, sy)
-                        )
-                    }
-                }
+                                drawCircle(
+                                    brush = haloBrush,
+                                    radius = haloRadius,
+                                    center = center,
+                                    alpha = (0.76f + 0.24f * liftProgress).coerceIn(0f, 1f)
+                                )
+
+                                val orbitR = size.minDimension * (0.35f + 0.12f * fanProgress)
+                                for (k in 0 until sparkCount) {
+                                    val angle = (k * (2f * PI / sparkCount)) + p * 3.4f
+                                    val sx = center.x + cos(angle).toFloat() * orbitR
+                                    val sy = center.y + sin(angle).toFloat() * orbitR
+                                    drawCircle(
+                                        color = if (k % 2 == 0) QuitoGold else accentColor,
+                                        radius = if (k % 2 == 0) bigR else smallR,
+                                        center = Offset(sx, sy),
+                                        alpha = 0.75f * (1f - flipProgress * 0.6f)
+                                    )
+                                }
+                            }
+                        }
+                )
 
                 // 3 cartas secundarias abriéndose en abanico
                 val fanAngles = remember { listOf(-19f, -6.5f, 16f) }
@@ -479,18 +526,15 @@ fun DeckSelectionAnimationOverlay(
                             intensity = intensity,
                             modifier = Modifier.size(66.dp)
                         )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = QuitoGold
-                        ) {
-                            Text(
-                                text = if (intensity == ChallengeIntensity.PICANTE_18) "SIN PIEDAD" else intensity.shotTag,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkBlack,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
+                        NocturnalBadgePill(
+                            text = if (intensity == ChallengeIntensity.PICANTE_18) "SIN PIEDAD" else intensity.shotTag,
+                            topColor = QuitoGold,
+                            bottomColor = Color(0xFFD9902B),
+                            borderColor = Color.White.copy(alpha = 0.55f),
+                            textColor = InkBlack,
+                            fontSize = 11.sp,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }
@@ -567,21 +611,19 @@ fun QuickTurnInstructionsCard(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    NocturnalActionPill(
                         onClick = onOpenFullInstructions,
-                        shape = RoundedCornerShape(50),
-                        color = RoseContainerDark,
-                        border = BorderStroke(1.dp, QuitoGold.copy(alpha = 0.65f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("open_quick_instructions_button")
+                        accentBorderColor = QuitoGold.copy(alpha = 0.72f),
+                        topGradientColor = RoseContainerDark,
+                        bottomGradientColor = VelvetBurgundy,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("open_quick_instructions_button")
                     ) {
                         Text(
                             text = "Instrucciones",
                             style = MaterialTheme.typography.labelMedium,
                             color = QuitoGold,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            fontWeight = FontWeight.Bold
                         )
                     }
                     IconButton(

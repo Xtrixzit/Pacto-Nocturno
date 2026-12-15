@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.GamePreferences
@@ -25,9 +26,9 @@ private val Context.chullaDataStore: DataStore<Preferences> by preferencesDataSt
  * Repositorio local de preferencias (sin servidores externos ni cuentas de usuario).
  *
  * Mantenimiento en caso de fallas:
- * - Si el aviso +18 vuelve a aparecer tras aceptarlo: revisar [markFirstLaunchConsentAccepted] y
- *   [GameViewModel] (`shouldSkipConsent`).
- * - Si la región elegida manualmente no se mantiene al reiniciar: revisar [Keys.PREFERRED_REGION_ID].
+ * - Si el aviso +18 vuelve a aparecer tras aceptarlo: revisar [markFirstLaunchConsentAccepted],
+ *   [Keys.REQUIRE_AGE_CHECK_EVERY_LAUNCH] y [GameViewModel] (`shouldSkipConsent`).
+ * - Si el bloqueo de menor (-18) no persiste: revisar [Keys.MINOR_LOCK_UNTIL_MS].
  */
 class PreferencesRepository(private val context: Context) {
 
@@ -35,6 +36,8 @@ class PreferencesRepository(private val context: Context) {
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val CONSENT_ACCEPTED_FIRST_LAUNCH = booleanPreferencesKey("consent_accepted_first_launch")
+        val REQUIRE_AGE_CHECK_EVERY_LAUNCH = booleanPreferencesKey("require_age_check_every_launch")
+        val MINOR_LOCK_UNTIL_MS = longPreferencesKey("minor_lock_until_ms")
         val GUIDE_SEEN_FIRST_LAUNCH = booleanPreferencesKey("guide_seen_first_launch")
         val GITHUB_REPO_SLUG = stringPreferencesKey("github_repo_slug")
         val PREFERRED_REGION_ID = stringPreferencesKey("preferred_region_id")
@@ -48,6 +51,8 @@ class PreferencesRepository(private val context: Context) {
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             hasAcceptedFirstLaunchConsent = prefs[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] ?: false,
+            requireAgeCheckEveryLaunch = prefs[Keys.REQUIRE_AGE_CHECK_EVERY_LAUNCH] ?: false,
+            minorLockUntilEpochMillis = prefs[Keys.MINOR_LOCK_UNTIL_MS] ?: 0L,
             hasSeenFirstLaunchGuide = prefs[Keys.GUIDE_SEEN_FIRST_LAUNCH] ?: false,
             githubRepoSlug = prefs[Keys.GITHUB_REPO_SLUG].orEmpty(),
             preferredRegionId = prefs[Keys.PREFERRED_REGION_ID].orEmpty(),
@@ -66,7 +71,23 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun markFirstLaunchConsentAccepted() {
-        context.chullaDataStore.edit { it[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] = true }
+        context.chullaDataStore.edit {
+            it[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] = true
+            it[Keys.MINOR_LOCK_UNTIL_MS] = 0L
+        }
+    }
+
+    suspend fun setRequireAgeCheckEveryLaunch(enabled: Boolean) {
+        context.chullaDataStore.edit { it[Keys.REQUIRE_AGE_CHECK_EVERY_LAUNCH] = enabled }
+    }
+
+    suspend fun setMinorLockUntil(untilEpochMillis: Long) {
+        context.chullaDataStore.edit {
+            it[Keys.MINOR_LOCK_UNTIL_MS] = untilEpochMillis
+            if (untilEpochMillis > 0L) {
+                it[Keys.CONSENT_ACCEPTED_FIRST_LAUNCH] = false
+            }
+        }
     }
 
     suspend fun markFirstLaunchGuideSeen() {
